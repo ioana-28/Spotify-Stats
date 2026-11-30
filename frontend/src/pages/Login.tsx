@@ -56,7 +56,14 @@ function StickerDot({
 
 export default function SpotifyLogin() {
     const handleConnect = () => {
-        window.location.href = 'http://127.0.0.1:5000/api/auth/login';
+        const next = new URLSearchParams(window.location.search).get('next');
+        const loginUrl = new URL('http://127.0.0.1:5000/api/auth/login');
+
+        if (next) {
+            loginUrl.searchParams.set('next', next);
+        }
+
+        window.location.href = loginUrl.toString();
     };
 
     return (
