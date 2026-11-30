@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
     Check,
+    ChevronDown,
+    ChevronUp,
     Copy,
     RefreshCw,
     Trash2,
@@ -352,6 +354,11 @@ export default function Friends() {
     );
     const [comparisonBusy, setComparisonBusy] = useState(false);
     const [comparisonError, setComparisonError] = useState<string | null>(null);
+    const [comparisonCollapsed, setComparisonCollapsed] = useState(false);
+
+    const [friendToRemove, setFriendToRemove] = useState<Friend | null>(null);
+    const [removeBusy, setRemoveBusy] = useState(false);
+    const [removeError, setRemoveError] = useState<string | null>(null);
 
     const [comparisonReloadKey, setComparisonReloadKey] = useState(0);
     const didAutoRefresh = useRef(false);
@@ -469,6 +476,20 @@ export default function Friends() {
         };
     }, [selectedFriendshipId, comparisonReloadKey]);
 
+    useEffect(() => {
+        if (!friendToRemove) return;
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && !removeBusy) {
+                setFriendToRemove(null);
+                setRemoveError(null);
+            }
+        };
+
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [friendToRemove, removeBusy]);
+
     const refreshComparison = () => {
         setComparisonBusy(true);
         setComparisonReloadKey((key) => key + 1);
@@ -508,6 +529,8 @@ export default function Friends() {
     };
 
     const selectFriend = (friendshipId: string) => {
+        setComparisonCollapsed(false);
+
         if (friendshipId === selectedFriendshipId) {
             refreshComparison();
             return;
@@ -519,12 +542,23 @@ export default function Friends() {
         setSelectedFriendshipId(friendshipId);
     };
 
-    const removeFriend = async (friend: Friend) => {
-        const name = friend.displayName ?? 'this friend';
-        const confirmed = window.confirm(
-            `Remove ${name}? You will stop seeing each other's comparisons.`,
-        );
-        if (!confirmed) return;
+    const requestRemove = (friend: Friend) => {
+        setFriendToRemove(friend);
+        setRemoveError(null);
+    };
+
+    const cancelRemove = () => {
+        if (removeBusy) return;
+        setFriendToRemove(null);
+        setRemoveError(null);
+    };
+
+    const confirmRemove = async () => {
+        const friend = friendToRemove;
+        if (!friend) return;
+
+        setRemoveBusy(true);
+        setRemoveError(null);
 
         try {
             await api<{ ok: boolean }>(
@@ -542,13 +576,18 @@ export default function Friends() {
                 setSelectedFriendshipId(null);
                 setComparison(null);
                 setComparisonError(null);
+                setComparisonCollapsed(false);
             }
+
+            setFriendToRemove(null);
         } catch (error) {
             if (isUnauthorized(error)) {
                 window.location.href = '/login';
                 return;
             }
-            setFriendsError(errorMessage(error));
+            setRemoveError(errorMessage(error));
+        } finally {
+            setRemoveBusy(false);
         }
     };
 
@@ -556,6 +595,15 @@ export default function Friends() {
         friends.find(
             (friend) => friend.friendshipId === selectedFriendshipId,
         ) ?? null;
+
+    const statsVisible =
+        Boolean(selectedFriendshipId) &&
+        !comparisonBusy &&
+        !comparisonError &&
+        comparison !== null &&
+        comparison.compatibility !== null;
+    const shownScore =
+        statsVisible && comparison ? comparison.compatibility : null;
 
     return (
         <StatsPageShell>
@@ -603,10 +651,7 @@ export default function Friends() {
                             <h3 className={styles.cardTitle}>
                                 Invite a friend
                             </h3>
-                            <p className={styles.cardText}>
-                                Send a private link. They log in with their
-                                own Spotify account and accept.
-                            </p>
+
                         </div>
                     </div>
 
@@ -811,9 +856,7 @@ export default function Friends() {
                                                     }
                                                     aria-label={`Remove ${friend.displayName ?? 'friend'}`}
                                                     onClick={() => {
-                                                        void removeFriend(
-                                                            friend,
-                                                        );
+                                                        requestRemove(friend);
                                                     }}
                                                 >
                                                     <Trash2 size={15} />
@@ -826,7 +869,9 @@ export default function Friends() {
                         )}
                 </section>
 
-                <section className={styles.card}>
+                <section
+                    className={`${styles.card} ${comparisonCollapsed ? styles.cardCollapsed : ''}`}
+                >
                     <div className={styles.cardHeader}>
                         <div>
                             <h3 className={styles.cardTitle}>Comparison</h3>
@@ -836,17 +881,51 @@ export default function Friends() {
                                     : 'Pick a friend to compare.'}
                             </p>
                         </div>
-                        {selectedFriendshipId && (
-                            <button
-                                type="button"
-                                className={`${styles.button} ${styles.buttonSecondary}`}
-                                onClick={refreshComparison}
-                                disabled={comparisonBusy}
-                            >
-                                <RefreshCw size={15} />
-                                Refresh
-                            </button>
-                        )}
+                        <div className={styles.cardHeaderActions}>
+                            {comparisonCollapsed && shownScore !== null && (
+                                <span className={styles.scorePill}>
+                                    {shownScore}%
+                                </span>
+                            )}
+                            {selectedFriendshipId && (
+                                <button
+                                    type="button"
+                                    className={`${styles.button} ${styles.buttonSecondary}`}
+                                    onClick={refreshComparison}
+                                    disabled={comparisonBusy}
+                                >
+                                    <RefreshCw size={15} />
+                                    Refresh
+                                </button>
+                            )}
+                            {statsVisible && (
+                                <button
+                                    type="button"
+                                    className={styles.chevronButton}
+                                    onClick={() =>
+                                        setComparisonCollapsed((value) => !value)
+                                    }
+                                    aria-expanded={!comparisonCollapsed}
+                                    aria-controls="comparison-body"
+                                    aria-label={
+                                        comparisonCollapsed
+                                            ? 'Expand comparison'
+                                            : 'Collapse comparison'
+                                    }
+                                    title={
+                                        comparisonCollapsed
+                                            ? 'Expand comparison'
+                                            : 'Collapse comparison'
+                                    }
+                                >
+                                    {comparisonCollapsed ? (
+                                        <ChevronDown size={16} />
+                                    ) : (
+                                        <ChevronUp size={16} />
+                                    )}
+                                </button>
+                            )}
+                        </div>
                     </div>
 
 
@@ -878,10 +957,68 @@ export default function Friends() {
                                 }
                             />
                         ) : (
-                            <ComparisonBody comparison={comparison} />
+                            <div
+                                id="comparison-body"
+                                hidden={comparisonCollapsed}
+                            >
+                                <ComparisonBody comparison={comparison} />
+                            </div>
                         ))}
                 </section>
             </div>
+
+            {friendToRemove && (
+                <div
+                    className={styles.modalOverlay}
+                    role="presentation"
+                    onClick={cancelRemove}
+                >
+                    <div
+                        className={styles.modalCard}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="remove-friend-title"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <h3
+                            id="remove-friend-title"
+                            className={styles.modalTitle}
+                        >
+                            Remove{' '}
+                            {friendToRemove.displayName ?? 'this friend'}?
+                        </h3>
+                        <p className={styles.modalText}>
+                            You will stop seeing each other's comparisons. They
+                            will be removed from your friends list.
+                        </p>
+                        {removeError && (
+                            <p className={styles.errorText}>{removeError}</p>
+                        )}
+                        <div className={styles.modalActions}>
+                            <button
+                                type="button"
+                                className={`${styles.button} ${styles.buttonSecondary}`}
+                                onClick={cancelRemove}
+                                disabled={removeBusy}
+                                autoFocus
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.button} ${styles.buttonDanger}`}
+                                onClick={() => {
+                                    void confirmRemove();
+                                }}
+                                disabled={removeBusy}
+                            >
+                                <Trash2 size={15} />
+                                {removeBusy ? 'Removing…' : 'Remove friend'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </StatsPageShell>
     );
 }

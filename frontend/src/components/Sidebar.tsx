@@ -11,7 +11,7 @@ interface UserProfile {
 }
 
 const navItems = [
-  { label: 'Overview', path: '/dashboard', icon: Home, color: navAccents.olive },
+  { label: 'Dashboard', path: '/dashboard', icon: Home, color: navAccents.olive },
   { label: 'Top Artists', path: '/top-artists', icon: Users, color: navAccents.ink },
   { label: 'Top Tracks', path: '/top-tracks', icon: ListMusic, color: navAccents.deepOlive },
   { label: 'Genres', path: '/top-genres', icon: Disc3, color: navAccents.olive },
