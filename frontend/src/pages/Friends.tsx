@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     Check,
     Copy,
@@ -11,13 +11,6 @@ import { colors } from '../theme';
 import { api, errorMessage, isUnauthorized } from '../lib/api';
 import shared from '../styles/StatsShared.module.css';
 import styles from '../styles/Friends.module.css';
-
-interface ProfileStatus {
-    exists: boolean;
-    updatedAt: string | null;
-    artistCount: number;
-    trackCount: number;
-}
 
 interface Invite {
     id: string;
@@ -146,13 +139,9 @@ function BreakdownBar({
 function MissingProfileNotice({
     comparison,
     friendName,
-    onSaveProfile,
-    saving,
 }: {
     comparison: ComparisonResponse;
     friendName: string;
-    onSaveProfile: () => void;
-    saving: boolean;
 }) {
     const meMissing = !comparison.data.me.hasProfile;
     const friendMissing = !comparison.data.friend.hasProfile;
@@ -162,24 +151,11 @@ function MissingProfileNotice({
             <p className={styles.noticeTitle}>Not enough saved data yet</p>
             <p className={styles.cardText}>
                 {meMissing
-                    ? 'Save your own top 50 first, then compare again.'
+                    ? 'Your stats could not be refreshed. Reopen the Friends page to try again.'
                     : friendMissing
                       ? `Ask ${friendName} to open the Friends page once so their top 50 is saved.`
                       : 'One of the profiles is empty right now.'}
             </p>
-            {meMissing && (
-                <div className={styles.cardActions}>
-                    <button
-                        type="button"
-                        className={styles.button}
-                        onClick={onSaveProfile}
-                        disabled={saving}
-                    >
-                        <RefreshCw size={15} />
-                        Save my stats
-                    </button>
-                </div>
-            )}
         </div>
     );
 }
@@ -355,7 +331,6 @@ function ComparisonBody({
 }
 
 export default function Friends() {
-    const [profile, setProfile] = useState<ProfileStatus | null>(null);
     const [profileBusy, setProfileBusy] = useState(true);
     const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -378,50 +353,31 @@ export default function Friends() {
     const [comparisonBusy, setComparisonBusy] = useState(false);
     const [comparisonError, setComparisonError] = useState<string | null>(null);
 
-    const [reloadKey, setReloadKey] = useState(0);
     const [comparisonReloadKey, setComparisonReloadKey] = useState(0);
+    const didAutoRefresh = useRef(false);
 
     useEffect(() => {
-        let ignore = false;
+        if (didAutoRefresh.current) return;
+        didAutoRefresh.current = true;
 
         (async () => {
             try {
-                const status = await api<ProfileStatus>(
-                    '/api/friends/profile',
-                );
-                if (ignore) return;
-
-                if (status.exists) {
-                    setProfile(status);
-                    setProfileError(null);
-                    return;
-                }
-
-                const refreshed = await api<ProfileStatus>(
-                    '/api/friends/profile/refresh',
-                    { method: 'POST' },
-                );
-                if (!ignore) {
-                    setProfile(refreshed);
-                    setProfileError(null);
-                    setComparisonReloadKey((key) => key + 1);
-                }
+                await api<unknown>('/api/friends/profile/refresh', {
+                    method: 'POST',
+                });
+                setProfileError(null);
+                setComparisonReloadKey((key) => key + 1);
             } catch (error) {
-                if (ignore) return;
                 if (isUnauthorized(error)) {
                     window.location.href = '/login';
                     return;
                 }
                 setProfileError(errorMessage(error));
             } finally {
-                if (!ignore) setProfileBusy(false);
+                setProfileBusy(false);
             }
         })();
-
-        return () => {
-            ignore = true;
-        };
-    }, [reloadKey]);
+    }, []);
 
     useEffect(() => {
         let ignore = false;
@@ -450,7 +406,7 @@ export default function Friends() {
         return () => {
             ignore = true;
         };
-    }, [reloadKey]);
+    }, []);
 
     useEffect(() => {
         let ignore = false;
@@ -479,7 +435,7 @@ export default function Friends() {
         return () => {
             ignore = true;
         };
-    }, [reloadKey]);
+    }, []);
 
     useEffect(() => {
         if (!selectedFriendshipId) return;
@@ -513,41 +469,9 @@ export default function Friends() {
         };
     }, [selectedFriendshipId, comparisonReloadKey]);
 
-    const refreshAll = () => {
-        setProfileBusy(true);
-        setInvitesBusy(true);
-        setFriendsBusy(true);
-        setReloadKey((key) => key + 1);
-    };
-
     const refreshComparison = () => {
         setComparisonBusy(true);
         setComparisonReloadKey((key) => key + 1);
-    };
-
-    const saveProfile = async () => {
-        setProfileBusy(true);
-        setProfileError(null);
-
-        try {
-            const status = await api<ProfileStatus>(
-                '/api/friends/profile/refresh',
-                { method: 'POST' },
-            );
-            setProfile(status);
-
-            if (selectedFriendshipId) {
-                refreshComparison();
-            }
-        } catch (error) {
-            if (isUnauthorized(error)) {
-                window.location.href = '/login';
-                return;
-            }
-            setProfileError(errorMessage(error));
-        } finally {
-            setProfileBusy(false);
-        }
     };
 
     const createInvite = async () => {
@@ -654,97 +578,37 @@ export default function Friends() {
                     </span>
                 </h2>
 
-                <p className={shared.subtitle}>
-                    Compare the music you both saved in your top 50.
-                </p>
 
-                <div className={styles.toolbar}>
-                    <button
-                        type="button"
-                        className={`${styles.button} ${styles.buttonSecondary}`}
-                        onClick={refreshAll}
-                        disabled={profileBusy || invitesBusy || friendsBusy}
-                    >
-                        <RefreshCw size={15} />
-                        Refresh
-                    </button>
-                </div>
+                {(profileBusy || profileError) && (
+                    <div className={styles.toolbar}>
+                        {profileBusy ? (
+                            <span className={styles.toolbarStatus}>
+                                Refreshing your stats…
+                            </span>
+                        ) : (
+                            <span
+                                className={`${styles.toolbarStatus} ${styles.toolbarStatusError}`}
+                            >
+                                Could not refresh your stats: {profileError}
+                            </span>
+                        )}
+                    </div>
+                )}
             </div>
 
             <div className={styles.pageContent}>
-                <div className={styles.columnGrid}>
-                    <section className={styles.card}>
-                        <div className={styles.cardHeader}>
-                            <div>
-                                <h3 className={styles.cardTitle}>
-                                    Your comparison profile
-                                </h3>
-                                <p className={styles.cardText}>
-                                    Your saved top 50 artists and tracks.
-                                </p>
-                            </div>
+                <section className={styles.card}>
+                    <div className={styles.cardHeader}>
+                        <div>
+                            <h3 className={styles.cardTitle}>
+                                Invite a friend
+                            </h3>
+                            <p className={styles.cardText}>
+                                Send a private link. They log in with their
+                                own Spotify account and accept.
+                            </p>
                         </div>
-
-                        {profileBusy && (
-                            <div className={styles.loadingRow}>
-                                <span className={styles.spinner} />
-                                Loading your top 50 profile… this can take a
-                                moment the first time.
-                            </div>
-                        )}
-
-                        {!profileBusy && profileError && (
-                            <p className={styles.errorText}>{profileError}</p>
-                        )}
-
-                        {!profileBusy && !profileError && profile?.exists && (
-                            <>
-                                <p className={styles.profileMeta}>
-                                    {profile.artistCount} artists ·{' '}
-                                    {profile.trackCount} tracks
-                                </p>
-                                <p className={styles.meta}>
-                                    Saved {formatDate(profile.updatedAt)}
-                                </p>
-                            </>
-                        )}
-
-                        {!profileBusy &&
-                            !profileError &&
-                            profile &&
-                            !profile.exists && (
-                                <p className={styles.muted}>
-                                    No profile saved yet.
-                                </p>
-                            )}
-
-                        <div className={styles.cardActions}>
-                            <button
-                                type="button"
-                                className={styles.button}
-                                onClick={() => {
-                                    void saveProfile();
-                                }}
-                                disabled={profileBusy}
-                            >
-                                <RefreshCw size={15} />
-                                Refresh my stats
-                            </button>
-                        </div>
-                    </section>
-
-                    <section className={styles.card}>
-                        <div className={styles.cardHeader}>
-                            <div>
-                                <h3 className={styles.cardTitle}>
-                                    Invite a friend
-                                </h3>
-                                <p className={styles.cardText}>
-                                    Send a private link. They log in with their
-                                    own Spotify account and accept.
-                                </p>
-                            </div>
-                        </div>
+                    </div>
 
                         {invitesBusy && (
                             <div className={styles.loadingRow}>
@@ -824,7 +688,6 @@ export default function Friends() {
                             </button>
                         </div>
                     </section>
-                </div>
 
                 <section className={styles.card}>
                     <div className={styles.cardHeader}>
@@ -932,8 +795,9 @@ export default function Friends() {
                                                         )
                                                     }
                                                     disabled={
-                                                        comparisonBusy &&
-                                                        isActive
+                                                        profileBusy ||
+                                                        (comparisonBusy &&
+                                                            isActive)
                                                     }
                                                 >
                                                     {isActive
@@ -985,11 +849,6 @@ export default function Friends() {
                         )}
                     </div>
 
-                    {!selectedFriendshipId && (
-                        <p className={styles.muted}>
-                            Select a friend from the list above.
-                        </p>
-                    )}
 
                     {selectedFriendshipId && comparisonBusy && (
                         <div className={styles.loadingRow}>
@@ -1017,10 +876,6 @@ export default function Friends() {
                                     selectedFriend?.displayName ??
                                     'your friend'
                                 }
-                                onSaveProfile={() => {
-                                    void saveProfile();
-                                }}
-                                saving={profileBusy}
                             />
                         ) : (
                             <ComparisonBody comparison={comparison} />
