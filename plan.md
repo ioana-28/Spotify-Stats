@@ -143,7 +143,7 @@ Use **`127.0.0.1` everywhere** — frontend, API, and the Spotify redirect URI. 
 4. [x] Build each user's merged top-50 comparison profile from all three ranges.
 5. [x] Comparison math + endpoint.
 6. [x] Friends UI (invite card, accept page, comparison panel, sidebar entry).
-7. [ ] Verify end-to-end with two allowlisted Spotify accounts.
+7. [x] Verify end-to-end with two allowlisted Spotify accounts.
 
 **Decisions**
 - Comparison uses each user's **saved** merged top 50; the friend's data is never fetched live at compare time.
