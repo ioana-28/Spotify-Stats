@@ -41,7 +41,7 @@ export default function Sidebar() {
           ♪
         </div>
 
-        <span className={styles.brandName}>Name 6769</span>
+        <span className={styles.brandName}>SpotiStats</span>
       </div>
 
       <nav className={styles.nav} aria-label="Primary">
