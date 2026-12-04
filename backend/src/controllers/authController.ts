@@ -9,9 +9,11 @@ import pkg from 'pg';
 import {
   SESSION_COOKIE,
   OAUTH_STATE_COOKIE,
+  OAUTH_NEXT_COOKIE,
   getSessionUser,
 } from '../lib/session.js';
 import { encryptToken } from '../lib/crypto.js';
+import { safeNextPath } from '../lib/redirect.js';
 
 const { Pool } = pkg;
 
@@ -37,6 +39,22 @@ export const login = (req: Request, res: Response) => {
     maxAge: 10 * 60 * 1000,
   });
 
+  const next = safeNextPath(req.query.next);
+  if (next) {
+    res.cookie(OAUTH_NEXT_COOKIE, next, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: IS_SECURE,
+      maxAge: 10 * 60 * 1000,
+    });
+  } else {
+    res.clearCookie(OAUTH_NEXT_COOKIE, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: IS_SECURE,
+    });
+  }
+
   const queryParams = querystring.stringify({
     response_type: 'code',
     client_id: process.env.SPOTIFY_CLIENT_ID,
@@ -51,8 +69,15 @@ export const login = (req: Request, res: Response) => {
 export const callback = async (req: Request, res: Response) => {
   const stateCookie = req.cookies?.[OAUTH_STATE_COOKIE] as string | undefined;
   const stateQuery = req.query.state as string | undefined;
+  const nextCookie = req.cookies?.[OAUTH_NEXT_COOKIE] as string | undefined;
 
   res.clearCookie(OAUTH_STATE_COOKIE, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: IS_SECURE,
+  });
+
+  res.clearCookie(OAUTH_NEXT_COOKIE, {
     httpOnly: true,
     sameSite: 'lax',
     secure: IS_SECURE,
@@ -131,7 +156,8 @@ export const callback = async (req: Request, res: Response) => {
       signed: true,
     });
 
-    res.redirect(`${FRONTEND_URL}/dashboard`);
+    const next = safeNextPath(nextCookie);
+    res.redirect(`${FRONTEND_URL}${next ?? '/dashboard'}`);
   } catch (error) {
     console.error('Authentication error:', error);
     return redirectWithError(res, 'authentication_failed');

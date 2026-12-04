@@ -5,6 +5,8 @@ import Statistics from './pages/Statistics'
 import TopArtists from './pages/TopArtists'
 import TopTracks from './pages/TopTracks'
 import TopGenres from './pages/TopGenres'
+import Friends from './pages/Friends'
+import FriendsInvite from './pages/FriendsInvite'
 
 function App() {
 
@@ -18,6 +20,8 @@ function App() {
         <Route path="/top-tracks" element={<TopTracks />} />
         <Route path="/top-genres" element={<TopGenres />} />
         <Route path="/stats" element={<Statistics />} />
+        <Route path="/friends" element={<Friends />} />
+        <Route path="/friends/invite/:token" element={<FriendsInvite />} />
       </Routes>
     </BrowserRouter>
     

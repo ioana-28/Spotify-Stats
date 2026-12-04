@@ -23,6 +23,10 @@ model User {
   updatedAt    DateTime       @updatedAt
   snapshots    Snapshot[]
   eraSnapshots EraSnapshot[]
+  sentInvites     FriendInvite[] @relation("SentInvites")
+  receivedInvites FriendInvite[] @relation("ReceivedInvites")
+  friendshipsAsA  Friendship[]   @relation("FriendshipsA")
+  friendshipsAsB  Friendship[]   @relation("FriendshipsB")
 }
 
 model Snapshot {
@@ -38,7 +42,7 @@ model Snapshot {
 model TopTrack {
   id         String   @id @default(uuid())
   snapshotId String
-  snapshot   Snapshot @relation(fields: [snapshotId], references: [id])
+  snapshot   Snapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
   spotifyId  String
   name       String
   artist     String
@@ -50,7 +54,7 @@ model TopTrack {
 model TopArtist {
   id         String   @id @default(uuid())
   snapshotId String
-  snapshot   Snapshot @relation(fields: [snapshotId], references: [id])
+  snapshot   Snapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
   spotifyId  String
   name       String
   genres     String[]
@@ -85,4 +89,40 @@ model ArtistGenreCache {
   genres    String[]
   source    String
   updatedAt DateTime @updatedAt
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+}
+
+model FriendInvite {
+  id          String       @id @default(uuid())
+  token       String       @unique
+  inviterId   String
+  inviter     User         @relation("SentInvites", fields: [inviterId], references: [id], onDelete: Cascade)
+  inviteeId   String?
+  invitee     User?        @relation("ReceivedInvites", fields: [inviteeId], references: [id], onDelete: SetNull)
+  status      InviteStatus @default(PENDING)
+  expiresAt   DateTime
+  respondedAt DateTime?
+  createdAt   DateTime     @default(now())
+
+  @@index([inviterId, status])
+  @@index([inviteeId])
+}
+
+model Friendship {
+  id        String   @id @default(uuid())
+  pairKey   String   @unique
+  userAId   String
+  userA     User     @relation("FriendshipsA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId   String
+  userB     User     @relation("FriendshipsB", fields: [userBId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userAId])
+  @@index([userBId])
 }

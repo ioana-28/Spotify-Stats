@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Sidebar from '../components/Sidebar';
 import { colors } from '../theme';
 import shared from '../styles/StatsShared.module.css';
@@ -10,6 +10,11 @@ interface GenreStat {
     genre: string;
     score: number;
     percentage: number;
+}
+
+interface TreemapItem extends GenreStat {
+    rank: number;
+    color: string;
 }
 
 const timeRangeOptions: { id: TimeRange; label: string }[] = [
@@ -26,19 +31,75 @@ const subtitles: Record<TimeRange, string> = {
 
 const barPalette = [colors.coral, colors.sky, colors.mint, colors.grape, colors.sunflower];
 
+type TileSize = 'xl' | 'l' | 'm' | 's' | 't';
+
+const sizeClass: Record<TileSize, string> = {
+    xl: styles.tileXL,
+    l: styles.tileL,
+    m: styles.tileM,
+    s: styles.tileS,
+    t: styles.tileT,
+};
+
+function tileSize(percentage: number): TileSize {
+    if (percentage > 30) return 'xl';
+    if (percentage > 18) return 'l';
+    if (percentage > 10) return 'm';
+    if (percentage > 3.5) return 's';
+    return 't';
+}
+
+function renderTreemap(items: TreemapItem[], dir: 'row' | 'col'): ReactNode {
+    const [first, ...rest] = items;
+    if (!first) return null;
+
+    const total = items.reduce((sum, item) => sum + item.percentage, 0);
+    const basis =
+        rest.length === 0
+            ? 100
+            : total > 0
+              ? (first.percentage / total) * 100
+              : 100 / items.length;
+
+    const tile = (
+        <div
+            className={`${styles.tile} ${sizeClass[tileSize(first.percentage)]}`}
+            style={{
+                flexBasis: `${basis}%`,
+                backgroundColor: first.color,
+                animationDelay: `${first.rank * 45}ms`,
+            }}
+        >
+            <span className={styles.tileName}>{first.genre}</span>
+            <span className={styles.tilePct}>{first.percentage}%</span>
+        </div>
+    );
+
+    if (rest.length === 0) return tile;
+
+    const childDir = dir === 'row' ? 'col' : 'row';
+
+    return (
+        <>
+            {tile}
+            <div className={childDir === 'row' ? styles.treeRestRow : styles.treeRestCol}>
+                {renderTreemap(rest, childDir)}
+            </div>
+        </>
+    );
+}
+
 export default function TopGenres() {
     const [loading, setLoading] = useState(true);
     const [genres, setGenres] = useState<GenreStat[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [selectedTimeRange, setSelectedTimeRange] = useState<TimeRange>('short_term');
-    const [barsAnimated, setBarsAnimated] = useState(false);
 
     useEffect(() => {
         let ignore = false;
 
         setLoading(true);
         setError(null);
-        setBarsAnimated(false);
 
         fetch(`http://127.0.0.1:5000/api/genres?timeRange=${selectedTimeRange}`, { credentials: 'include' })
             .then((res) => {
@@ -65,12 +126,6 @@ export default function TopGenres() {
             ignore = true;
         };
     }, [selectedTimeRange]);
-
-    useEffect(() => {
-        if (loading || error || genres.length === 0) return;
-        const id = requestAnimationFrame(() => setBarsAnimated(true));
-        return () => cancelAnimationFrame(id);
-    }, [loading, error, genres]);
 
     return (
         <div className={`${shared.pageBg} ${shared.shell}`}>
@@ -132,41 +187,17 @@ export default function TopGenres() {
                     )}
 
                     {!loading && !error && genres.length > 0 && (
-                        <div className={styles.chart}>
-                            {genres.map((genre, i) => {
-                                const barColor = barPalette[i % barPalette.length];
-                                return (
-                                    <div
-                                        key={genre.genre}
-                                        className={styles.genreRow}
-                                        style={{ animationDelay: `${i * 40}ms` }}
-                                    >
-                                        <div className={styles.genreHeader}>
-                                            <div className={styles.rankBadge}>{i + 1}</div>
-
-                                            <div className={styles.genreNameRow}>
-                                                <span className={styles.genreName}>{genre.genre}</span>
-                                                <span className={styles.genrePercentage}>
-                                                    {genre.percentage}%
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <div className={styles.barTrack}>
-                                            <div
-                                                className={styles.barFill}
-                                                style={{
-                                                    width: barsAnimated
-                                                        ? `${genre.percentage}%`
-                                                        : '0%',
-                                                    backgroundColor: barColor,
-                                                    transitionDelay: `${i * 60}ms`,
-                                                }}
-                                            />
-                                        </div>
-                                    </div>
-                                );
-                            })}
+                        <div className={styles.tree}>
+                            {renderTreemap(
+                                [...genres]
+                                    .sort((a, b) => b.percentage - a.percentage)
+                                    .map((genre, i) => ({
+                                        ...genre,
+                                        rank: i,
+                                        color: barPalette[i % barPalette.length],
+                                    })),
+                                'row',
+                            )}
                         </div>
                     )}
                 </section>

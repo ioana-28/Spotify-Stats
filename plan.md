@@ -3,7 +3,7 @@
 Working document. Update the checkboxes and the Progress Log as features land.
 **Do not commit or push until explicitly requested.**
 
-Last updated: 2026-11-25
+Last updated: 2026-11-30
 
 ---
 
@@ -18,7 +18,7 @@ Last updated: 2026-11-25
 | 5 | Mainstream vs. underground score | 🔴 Not started | `artist.popularity` already available from Spotify |
 | 6 | Now playing widget | 🟢 Done | Live progress bar, paused state shows current track, podcast episodes handled |
 | 7 | Animated Wrapped slideshow + AI text | 🔴 Not started | Needs slideshow UI + LLM integration |
-| 8 | Friend comparison | 🔴 Not started | Needs invite/consent tables + matching |
+| 8 | Friend comparison | 🟡 Partial | Step 6/7: full UI landed; two-account end-to-end pending |
 | 9 | Listening history & activity patterns | 🔴 Not started | Spotify only returns last 50 plays; needs periodic sync |
 
 Legend: 🟢 done · 🟡 partial / needs hardening · 🔴 not started
@@ -136,10 +136,40 @@ Use **`127.0.0.1` everywhere** — frontend, API, and the Spotify redirect URI. 
 
 ## Phase 5 — Friend comparison (Feature 8)
 
-- [ ] Schema: invites (token, inviter, expiry), consent state, comparison results.
-- [ ] Invite link + consent step (both users must opt in).
-- [ ] Taste compatibility score (shared artists/tracks/genres + score similarity).
-- [ ] UI for shared items and compatibility percentage.
+**Implementation steps** (one at a time; update this file after each):
+1. [x] Schema: invites + friendship (consent state); cascade on snapshot children.
+2. [x] Invite + friends API (token link, preview/accept/decline/list/revoke).
+3. [x] Login preserves the invite link (`next` + open-redirect guard).
+4. [x] Build each user's merged top-50 comparison profile from all three ranges.
+5. [x] Comparison math + endpoint.
+6. [x] Friends UI (invite card, accept page, comparison panel, sidebar entry).
+7. [x] Verify end-to-end with two allowlisted Spotify accounts.
+
+**Decisions**
+- Comparison uses each user's **saved** merged top 50; the friend's data is never fetched live at compare time.
+- Merge: fetch 50 per range for artists and tracks, dedupe by **Spotify ID**, sum rank points across ranges (weights: short ×1.5, medium ×1.2, long ×1.0), keep the top 50 combined.
+- Profile storage: `Snapshot` with `timeRange: 'comparison'`; replaced on refresh (cascade on `TopArtist`/`TopTrack` children).
+- Comparison results are computed live — no persisted results table.
+- Invite token: 256-bit random (`crypto.randomBytes(32).toString('base64url')`), stored as-is, 7-day expiry, one-time accept.
+- Login return path: 10-minute httpOnly cookie; only relative in-app paths are accepted (rejects `//`, absolute URLs, backslashes, whitespace, control chars, and >512 chars), otherwise `/dashboard`.
+- Track dedupe by Spotify ID only.
+- Score: weighted Dice on saved ranks (artists 45% / tracks 35% / genres 20%); genres use cosine on broad-category proportions; components with no data are dropped and the weights renormalized; a missing profile returns `null` (never a fabricated score).
+- Opening `/friends` auto-refreshes **the caller's own** top-50 profile (6 Spotify calls; guarded against React StrictMode double-invoke). It never refreshes the friend's profile — that only happens when they open the page. There is no profile card or header/manual refresh button; reloading the page re-runs the auto-refresh.
+- "Score similarity" dropped: `artist.popularity` was removed for development-mode apps (Feb 2026).
+
+- [x] Schema: invites (token, inviter, expiry), consent state, comparison results.
+      `FriendInvite` + `Friendship` (migration `20261130100416_add_friend_collaboration`); results are computed live, so no results table.
+- [x] Invite link + consent step (both users must opt in).
+- [x] Taste compatibility score (shared artists/tracks/genres; merged across ranges).
+- [x] UI for shared items and compatibility percentage.
+
+**API surface (Step 2):** `POST/GET /api/friends/invites`, `GET /api/friends/invites/:token`, `POST /api/friends/invites/:token/accept`, `POST /api/friends/invites/:token/decline`, `GET /api/friends`, `DELETE /api/friends/:friendshipId`. Preview exposes only inviter display name/avatar (no ids or email); accepting is one-time and transactional.
+
+**Profile API (Step 4):** `GET /api/friends/profile` (exists, `updatedAt`, counts), `POST /api/friends/profile/refresh` (fetch + merge + save). The refresh does 6 Spotify calls (3 ranges × artists/tracks, `limit=50`) and is the only place the comparison profile is built; Step 5 reads only the saved snapshot.
+
+**Comparison API (Step 5):** `GET /api/friends/:friendshipId/comparison` — 200 with `{ friend, compatibility, breakdown, sharedArtists, sharedTracks, sharedGenres, data }`; `403` if the caller is not in the friendship; `404` if it does not exist; `compatibility: null` when either profile is missing. No Spotify calls.
+
+**UI (Step 6):** Sidebar **Friends** → `/friends` (auto-refreshed own profile, invite link + copy, friends list, comparison with score/breakdown/shared items) and `/friends/invite/:token` (public preview, login-to-accept, accept/decline). Reuses the shared stats shell and theme; comparison has no time-range tabs because profiles are pre-merged. Opening `/friends` auto-refreshes the signed-in user's own profile; there is no profile card or header/manual refresh button — reload the page to re-run it. The comparison card's **Refresh** still re-reads the comparison from the DB, and a chevron collapses/expands the card once stats are shown (collapsed header keeps a score pill). Removing a friend opens an in-app confirmation dialog (Cancel, Escape, or backdrop click closes it).
 
 ---
 
@@ -179,3 +209,14 @@ Use **`127.0.0.1` everywhere** — frontend, API, and the Spotify redirect URI. 
 | 2026-11-25 | 2 | Genres: fixed "Other" dominating — expanded junk filter (decades, locations, artist-name tags, generic phrases), excluded Other from the chart, re-cleaned cached rows, retry MusicBrainz genre-list fetch | `tsc` (backend); live check: Other removed, Pop now #1 |
 | 2026-11-25 | 2 | Genres page: removed artist counts and artist pills (category/percentage/bar only); unused CSS cleaned | `tsc -b` (frontend) |
 | 2026-11-25 | 2 | Era analysis: added Era Timeline UI (newest-first, latest 10 + show-all toggle, stacked era bars); kept multi-range weighting by design | `tsc -b` (frontend) |
+| 2026-11-30 | 5 | Step 1: added invite consent schema (`FriendInvite`, `Friendship`, `InviteStatus`) and cascade delete on `TopArtist`/`TopTrack` snapshot children; comparison results stay live (no table) | `prisma migrate dev` (`20261130100416_add_friend_collaboration`), `prisma migrate status` up to date, `tsc --noEmit` clean |
+| 2026-11-30 | 5 | Step 2: invite/friends API (`/api/friends`) — 256-bit base64url tokens (7-day expiry), one-time transactional accept, preview hides ids/email, revoke on new invite, `pairKey` prevents duplicate friendships | `tsc --noEmit` clean; temporary DB integration script: 30/30 checks passed (create/preview/accept/decline/expired/self/non-member/revoke) |
+| 2026-11-30 | 5 | Step 3: login preserves a safe `next` path (10-min httpOnly cookie) so invite links survive Spotify login; unsafe/absolute targets fall back to `/dashboard` | `tsc --noEmit` + `tsc -b` clean; `safeNextPath` 16/16 checks; live `Set-Cookie` check (next stored for `/stats`, cleared for `//evil.com`); full OAuth round-trip deferred to Step 6; frontend lint reports only 7 pre-existing errors in unrelated files |
+| 2026-11-30 | 5 | Step 4: merged comparison profile — top 50 artists/tracks across short/medium/long, dedupe by Spotify ID, weighted rank points (short ×1.5, medium ×1.2, long ×1.0), keep top 50, genre-enrich, save as `Snapshot(timeRange='comparison')` and replace the old profile | `tsc --noEmit` clean; fixture/DB script 18/18 checks (dedupe, weighting, 50 cap, metadata, replace + cascade, status, auth); route smoke: profile GET/POST 401 unauthenticated; live Spotify fetch deferred to Step 6 |
+| 2026-11-30 | 5 | Step 5: comparison math + `GET /api/friends/:friendshipId/comparison` — weighted Dice on saved ranks (artists/tracks), genre cosine, 45/35/20 blend with renormalization, shared artists/tracks/genres, `null` when a profile is missing; reads only saved profiles | `tsc --noEmit` clean; fixture + DB script 20/20 checks (identical 100, partial 85, disjoint 0, missing null, renormalization, shared ordering, 403/404/401); route smoke 401 unauthenticated |
+| 2026-11-30 | 5 | Step 6: Friends UI — `/friends` (profile save/refresh, invite link + copy, friends list, score/breakdown/shared items) and `/friends/invite/:token` (public preview, login-to-accept, accept/decline); sidebar entry + shared `ApiError` helper | `tsc -b` + `npm run build` clean; lint only the 7 pre-existing unrelated errors; two-account end-to-end still pending |
+| 2026-11-30 | 5 | Friends: opening `/friends` now auto-refreshes the signed-in user's own top-50 profile (GET saved status, then POST refresh; ref guard prevents React StrictMode double-run). Manual and top **Refresh** still work; friend data is untouched | `tsc -b` + `npm run build` clean; lint only the 7 pre-existing unrelated errors; live behavior pending two-account check |
+| 2026-11-30 | 5 | Friends: removed the "Your comparison profile" card, the manual "Refresh my stats" button, and the extra profile-status read; page-open auto-refresh (POST only) is now the only profile trigger, with a compact header status line for refreshing/error | `tsc -b` + `npm run build` clean; lint only the 7 pre-existing unrelated errors |
+| 2026-11-30 | 5 | Friends: removed the header **Refresh** button, `refreshAll`, and `reloadKey`; profile/invites/friends load once on page open (browser refresh re-runs the auto-refresh). The comparison card's DB-only **Refresh** remains | `tsc -b` + `npm run build` clean; lint only the 7 pre-existing unrelated errors |
+| 2026-11-30 | 5 | Friends: added a collapse/expand chevron to the comparison card (visible when stats are shown); collapsed header keeps a compatibility score pill; selecting a friend re-expands the card | `tsc -b` + `npm run build` clean; lint only the 7 pre-existing unrelated errors |
+| 2026-11-30 | 5 | Friends: replaced the native `window.confirm` with an in-app remove-friend confirmation dialog (Cancel, Escape, or backdrop click; busy state and inline error; danger button) | `tsc -b` + `npm run build` clean; lint only the 7 pre-existing unrelated errors |

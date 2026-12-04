@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Home, Users, Disc3, ListMusic, User, Star } from 'lucide-react';
+import { Home, Users, Disc3, ListMusic, User, Star, UserPlus } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { colors, navAccents } from '../theme';
 import LogoutButton from './LogoutButton';
@@ -11,11 +11,12 @@ interface UserProfile {
 }
 
 const navItems = [
-  { label: 'Overview', path: '/dashboard', icon: Home, color: navAccents.olive },
+  { label: 'Dashboard', path: '/dashboard', icon: Home, color: navAccents.olive },
   { label: 'Top Artists', path: '/top-artists', icon: Users, color: navAccents.ink },
   { label: 'Top Tracks', path: '/top-tracks', icon: ListMusic, color: navAccents.deepOlive },
   { label: 'Genres', path: '/top-genres', icon: Disc3, color: navAccents.olive },
   { label: 'Statistics', path: '/stats', icon: Star, color: navAccents.forest },
+  { label: 'Friends', path: '/friends', icon: UserPlus, color: navAccents.olive },
 ];
 
 export default function Sidebar() {
@@ -40,7 +41,7 @@ export default function Sidebar() {
           ♪
         </div>
 
-        <span className={styles.brandName}>Name 6769</span>
+        <span className={styles.brandName}>SpotiStats</span>
       </div>
 
       <nav className={styles.nav} aria-label="Primary">

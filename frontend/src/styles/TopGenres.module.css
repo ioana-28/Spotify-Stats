@@ -9,95 +9,130 @@
   }
 }
 
-.chart {
+.tree {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+  width: 100%;
+  height: 360px;
+  box-sizing: border-box;
 }
 
-.genreRow {
+.treeRestRow,
+.treeRestCol {
+  display: flex;
+  flex: 1 1 0;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.treeRestRow {
+  flex-direction: row;
+}
+
+.treeRestCol {
+  flex-direction: column;
+}
+
+.tile {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+  flex-grow: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 13px;
   border-radius: 12px;
   border: 2.5px solid var(--color-ink);
-  background-color: var(--color-paper);
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.18s ease;
-  animation: rowIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.genreRow:hover {
-  transform: translate(-2px, -2px);
-}
-
-.genreHeader {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.rankBadge {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  border: 2.5px solid var(--color-ink);
-  background-color: var(--color-panel);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-ink);
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 13px;
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.genreRow:hover .rankBadge {
-  transform: scale(1.1) rotate(-6deg);
-}
-
-.genreNameRow {
-  flex: 1;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.genreName {
-  color: var(--color-ink);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.genrePercentage {
-  color: var(--color-ink-soft);
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.barTrack {
-  height: 14px;
-  border-radius: 999px;
-  border: 2px solid var(--color-ink);
-  background-color: var(--color-panel);
+  box-shadow: var(--sticker-3);
+  box-sizing: border-box;
   overflow: hidden;
+  animation: rowIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
 }
 
-.barFill {
-  height: 100%;
-  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+.tile:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--sticker-4);
+}
+
+.tileName {
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tilePct {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tileXL .tileName {
+  font-size: 20px;
+}
+
+.tileXL .tilePct {
+  font-size: 42px;
+}
+
+.tileL .tileName {
+  font-size: 16px;
+}
+
+.tileL .tilePct {
+  font-size: 28px;
+}
+
+.tileM .tileName {
+  font-size: 14px;
+}
+
+.tileM .tilePct {
+  font-size: 22px;
+}
+
+.tileS .tileName {
+  font-size: 12px;
+}
+
+.tileS .tilePct {
+  font-size: 18px;
+}
+
+.tileT {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+}
+
+.tileT .tileName {
+  font-size: 11px;
+}
+
+.tileT .tilePct {
+  font-size: 13px;
+}
+
+@media (max-width: 680px) {
+  .tree {
+    height: 300px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .genreRow,
-  .rankBadge {
+  .tile {
     animation: none !important;
     transition: none !important;
   }
