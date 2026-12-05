@@ -3,7 +3,8 @@ import axios from "axios";
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pkg from 'pg';
-import { getArtistGenres } from "../services/lastFmService.js";
+import { resolveArtistGenres } from "../services/genreService.js";
+import { scheduleGenreWarmup } from "../services/genreWarmupService.js";
 import { getSessionUser } from "../lib/session.js";
 import { getValidAccessToken, SpotifyAuthError } from "../lib/spotify.js";
 
@@ -11,6 +12,13 @@ const { Pool } = pkg;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
+
+function sameGenres(a: string[], b: string[]): boolean {
+    if (a.length !== b.length) return false;
+    const left = a.map((genre) => genre.trim().toLowerCase()).sort();
+    const right = b.map((genre) => genre.trim().toLowerCase()).sort();
+    return left.every((genre, index) => genre === right[index]);
+}
 
 
 
@@ -34,6 +42,10 @@ export const getTopArtists = async (req: Request, res: Response) => {
 
         const spotifyArtists = response.data.items;
 
+        if (spotifyArtists.length === 0) {
+            return res.json({ items: [] });
+        }
+
         const latestSnapshot = await prisma.snapshot.findFirst({
             where: { userId: user.id, timeRange, artists: { some: {} } },
             orderBy: { createdAt: 'desc' },
@@ -44,52 +56,82 @@ export const getTopArtists = async (req: Request, res: Response) => {
             },
         });
 
-        let isSnapshotChanged = true;
-        if (!latestSnapshot) {
-            isSnapshotChanged = true;
-        }
-        else if(latestSnapshot.artists.length !== spotifyArtists.length) {
-            isSnapshotChanged = true;
-        }
-        else {
-            isSnapshotChanged = spotifyArtists.some((artist: any, index: number) => {
-                const savedArtist = latestSnapshot.artists[index];
-                return !savedArtist || savedArtist.spotifyId !== artist.id;
+        const needsGenreResolution =
+            !latestSnapshot ||
+            latestSnapshot.artists.length !== spotifyArtists.length ||
+            latestSnapshot.artists.some((savedArtist, index) => {
+                const currentArtist = spotifyArtists[index];
+                return (
+                    !currentArtist ||
+                    savedArtist.spotifyId !== currentArtist.id ||
+                    savedArtist.genres.length === 0
+                );
             });
-        }
 
         let activeSnapshot = latestSnapshot;
 
-        if (isSnapshotChanged) {
-            const enrichedArtists = await Promise.all(
-                spotifyArtists.map(async (artist: any, index: number) => {
-                    let genres = Array.isArray(artist.genres) && artist.genres.length > 0
-                        ? artist.genres
-                        : await getArtistGenres(artist.name);
+        if (needsGenreResolution) {
+            const artistNames: string[] = spotifyArtists
+                .map((artist: any) => String(artist.name ?? ""))
+                .filter(Boolean);
 
-                    return {
-                        spotifyId: artist.id,
-                        name: artist.name,
-                        genres: genres,
-                        imageUrl: artist.images?.[0]?.url || null,
-                        rank: index + 1,
-                    };
-                })
-            );
-            activeSnapshot = await prisma.snapshot.create({
-                data: {
-                    userId: user.id,
-                    timeRange,
-                    artists: {
-                        create: enrichedArtists,
-                    },
-                },
-                include: {
-                    artists: {
-                        orderBy: { rank: 'asc' },
-                    },
-                },
+            const resolved = await resolveArtistGenres(prisma, artistNames, {
+                maxItunesCalls: 3,
             });
+
+            const unresolved = artistNames.filter((name) => {
+                const entry = resolved.get(name);
+                return (
+                    entry === undefined ||
+                    (entry.genres.length === 0 && entry.source !== 'none')
+                );
+            });
+            if (unresolved.length > 0) {
+                scheduleGenreWarmup(prisma, unresolved);
+            }
+
+            const enrichedArtists: {
+                spotifyId: string;
+                name: string;
+                genres: string[];
+                imageUrl: string | null;
+                rank: number;
+            }[] = spotifyArtists.map((artist: any, index: number) => ({
+                spotifyId: artist.id,
+                name: artist.name,
+                genres: resolved.get(artist.name)?.genres ?? [],
+                imageUrl: artist.images?.[0]?.url || null,
+                rank: index + 1,
+            }));
+
+            const isUnchanged =
+                latestSnapshot !== null &&
+                latestSnapshot.artists.length === enrichedArtists.length &&
+                enrichedArtists.every((artist, index) => {
+                    const savedArtist = latestSnapshot.artists[index];
+                    return (
+                        savedArtist !== undefined &&
+                        savedArtist.spotifyId === artist.spotifyId &&
+                        sameGenres(savedArtist.genres, artist.genres)
+                    );
+                });
+
+            if (!isUnchanged) {
+                activeSnapshot = await prisma.snapshot.create({
+                    data: {
+                        userId: user.id,
+                        timeRange,
+                        artists: {
+                            create: enrichedArtists,
+                        },
+                    },
+                    include: {
+                        artists: {
+                            orderBy: { rank: 'asc' },
+                        },
+                    },
+                });
+            }
         }
 
         res.json({ items: activeSnapshot?.artists || [] });

@@ -5,7 +5,12 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import pkg from "pg";
 import { getSessionUser } from "../lib/session.js";
 import { getValidAccessToken, SpotifyAuthError } from "../lib/spotify.js";
-import { resolveArtistGenres } from "../services/genreService.js";
+import {
+    getCachedArtistGenres,
+    resolveArtistGenres,
+} from "../services/genreService.js";
+import type { ResolvedGenres } from "../services/genreService.js";
+import { scheduleGenreWarmup } from "../services/genreWarmupService.js";
 import { toBroadGenre } from "../services/genreCategoryMapper.js";
 
 const { Pool } = pkg;
@@ -44,10 +49,28 @@ export const getGenres = async (req: Request, res: Response) => {
             return res.json({ genres: [] });
         }
 
-        const artistNames = spotifyArtists
+        const artistNames: string[] = spotifyArtists
             .map((artist: any) => String(artist.name ?? ""))
             .filter(Boolean);
-        const resolved = await resolveArtistGenres(prisma, artistNames);
+
+        const syncBudget = Number(process.env.GENRE_SYNC_BUDGET) || 10;
+        const syncNames = artistNames.slice(0, syncBudget);
+        const remainingNames = artistNames.slice(syncBudget);
+
+        const [syncResolved, cachedRemaining] = await Promise.all([
+            resolveArtistGenres(prisma, syncNames, { maxItunesCalls: 2 }),
+            getCachedArtistGenres(prisma, remainingNames),
+        ]);
+
+        const resolved = new Map<string, ResolvedGenres>([
+            ...cachedRemaining,
+            ...syncResolved,
+        ]);
+
+        const unresolved = artistNames.filter((name) => !resolved.has(name));
+        if (unresolved.length > 0) {
+            scheduleGenreWarmup(prisma, unresolved);
+        }
 
         type GenreData = {
             score: number;

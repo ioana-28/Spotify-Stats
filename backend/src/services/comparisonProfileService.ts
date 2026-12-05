@@ -1,6 +1,11 @@
 import axios from 'axios';
 import type { PrismaClient } from '@prisma/client';
-import { resolveArtistGenres } from './genreService.js';
+import {
+    getCachedArtistGenres,
+    resolveArtistGenres,
+} from './genreService.js';
+import type { ResolvedGenres } from './genreService.js';
+import { scheduleGenreWarmup } from './genreWarmupService.js';
 
 export const COMPARISON_RANGE = 'comparison';
 export const MAX_PROFILE_ITEMS = 50;
@@ -269,10 +274,25 @@ async function enrichArtistGenres(
     const missing = artists.filter((artist) => artist.genres.length === 0);
     if (missing.length === 0) return;
 
-    const resolved = await resolveArtistGenres(
-        prisma,
-        missing.map((artist) => artist.name),
-    );
+    const names = missing.map((artist) => artist.name);
+    const syncBudget = Number(process.env.GENRE_SYNC_BUDGET) || 10;
+    const syncNames = names.slice(0, syncBudget);
+    const remainingNames = names.slice(syncBudget);
+
+    const [syncResolved, cachedRemaining] = await Promise.all([
+        resolveArtistGenres(prisma, syncNames, { maxItunesCalls: 2 }),
+        getCachedArtistGenres(prisma, remainingNames),
+    ]);
+
+    const resolved = new Map<string, ResolvedGenres>([
+        ...cachedRemaining,
+        ...syncResolved,
+    ]);
+
+    const unresolved = names.filter((name) => !resolved.has(name));
+    if (unresolved.length > 0) {
+        scheduleGenreWarmup(prisma, unresolved);
+    }
 
     artists.forEach((artist) => {
         if (artist.genres.length > 0) return;
