@@ -9,6 +9,7 @@
     "start": "tsx src/server.ts",
     "check:wrapped-ai": "tsx scripts/check-wrapped-ai.ts",
     "check:wrapped-refresh": "tsx scripts/check-wrapped-refresh.ts",
+    "check:era-weekly": "tsx scripts/check-era-weekly.ts",
     "postinstall": "prisma generate"
   },
   "keywords": [],

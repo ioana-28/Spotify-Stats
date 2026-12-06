@@ -41,6 +41,24 @@ interface EraHistoryEntry {
     eras: EraHistoryEra[];
 }
 
+interface WeeklyEraShare {
+    decade: string;
+    percentage: number;
+}
+
+interface WeeklyEraPoint {
+    weekStart: string;
+    weekEnd: string;
+    sampleCount: number;
+    dominantDecade: string | null;
+    eras: WeeklyEraShare[];
+}
+
+interface WeeklyEraResponse {
+    windowWeeks: number;
+    weeks: WeeklyEraPoint[];
+}
+
 const RECENT_HISTORY_LIMIT = 10;
 
 function formatHistoryDate(value: string): string {
@@ -53,6 +71,28 @@ function formatHistoryDate(value: string): string {
     });
 }
 
+function formatWeekRange(startValue: string, endValue: string): string {
+    const start = new Date(startValue);
+    const end = new Date(endValue);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        return startValue;
+    }
+
+    const sameYear = start.getUTCFullYear() === end.getUTCFullYear();
+    const format = (date: Date, includeYear: boolean) =>
+        date.toLocaleDateString(undefined, {
+            month: "short",
+            day: "numeric",
+            ...(includeYear ? { year: "numeric" } : {}),
+            timeZone: "UTC",
+        });
+
+    if (sameYear) {
+        return `${format(start, false)} – ${format(end, true)}`;
+    }
+    return `${format(start, true)} – ${format(end, true)}`;
+}
+
 const eraLabels: Record<string, string> = {
     "Pre-80s": "the Pre-80s",
     "80s": "the 80s",
@@ -63,13 +103,77 @@ const eraLabels: Record<string, string> = {
 };
 
 const eraColors: Record<string, string> = {
-    "Pre-80s": colors.grape,
-    "80s": colors.coral,
+    "Pre-80s": "#ce6f6f",
+    "80s": colors.sky,
     "90s": colors.sunflower,
     "00s": colors.mint,
-    "10s": colors.sky,
-    "20s": "#F58BC0",
+    "10s": colors.coral,
+    "20s": colors.grape,
 };
+
+interface TimelineSegment {
+    decade: string;
+    percentage: number;
+}
+
+function EraTimelineBar({ segments }: { segments: TimelineSegment[] }) {
+    const [hovered, setHovered] = useState<TimelineSegment | null>(null);
+    const [offset, setOffset] = useState(0);
+    const barRef = useRef<HTMLDivElement>(null);
+
+    const show = (segment: TimelineSegment, target: HTMLElement) => {
+        const width = barRef.current?.clientWidth ?? 0;
+        const center = target.offsetLeft + target.offsetWidth / 2;
+        const margin = 60;
+        setOffset(
+            Math.min(Math.max(center, margin), Math.max(margin, width - margin)),
+        );
+        setHovered(segment);
+    };
+
+    return (
+        <div className={styles.timelineBarWrap}>
+            <div className={styles.timelineBar} ref={barRef}>
+                {segments.map((segment) => (
+                    <span
+                        key={segment.decade}
+                        className={styles.timelineSegment}
+                        style={{
+                            width: `${segment.percentage}%`,
+                            backgroundColor:
+                                eraColors[segment.decade] ?? colors.sunflower,
+                        }}
+                        tabIndex={0}
+                        role="img"
+                        aria-label={`${segment.decade}: ${segment.percentage}%`}
+                        onMouseEnter={(event) =>
+                            show(segment, event.currentTarget)
+                        }
+                        onMouseLeave={() => setHovered(null)}
+                        onFocus={(event) => show(segment, event.currentTarget)}
+                        onBlur={() => setHovered(null)}
+                    />
+                ))}
+            </div>
+            {hovered && (
+                <span
+                    className={styles.timelineTooltip}
+                    style={{ left: offset }}
+                    role="status"
+                >
+                    <span
+                        className={styles.timelineTooltipDot}
+                        style={{
+                            backgroundColor:
+                                eraColors[hovered.decade] ?? colors.sunflower,
+                        }}
+                    />
+                    {hovered.decade} · {hovered.percentage}%
+                </span>
+            )}
+        </div>
+    );
+}
 
 export default function Statistics() {
     const [libraryData, setLibraryData] = useState<LibrarySizes | null>(null);
@@ -87,6 +191,14 @@ export default function Statistics() {
     const [historyError, setHistoryError] = useState<string | null>(null);
     const [showAllHistory, setShowAllHistory] = useState(false);
     const historyRequested = useRef(false);
+
+    const [weeklyHistory, setWeeklyHistory] = useState<WeeklyEraPoint[]>([]);
+    const [weeklyLoading, setWeeklyLoading] = useState(false);
+    const [weeklyError, setWeeklyError] = useState<string | null>(null);
+    const weeklyRequested = useRef(false);
+    const [timelineView, setTimelineView] = useState<"weekly" | "changes">(
+        "weekly",
+    );
 
     useEffect(() => {
         if (libraryData) return;
@@ -162,6 +274,34 @@ export default function Statistics() {
             .catch((err) => {
                 setHistoryError(err.message);
                 setHistoryLoading(false);
+            });
+    }, [capsuleData]);
+
+    useEffect(() => {
+        if (!capsuleData || weeklyRequested.current) return;
+        weeklyRequested.current = true;
+
+        setWeeklyLoading(true);
+        setWeeklyError(null);
+        fetch("http://127.0.0.1:5000/api/stats/time-capsule/weekly", {
+            credentials: "include",
+        })
+            .then((res) => {
+                if (res.status === 401) {
+                    window.location.href = "/login";
+                    return;
+                }
+                if (!res.ok)
+                    throw new Error("Failed to fetch your weekly era history");
+                return res.json();
+            })
+            .then((data: WeeklyEraResponse) => {
+                setWeeklyHistory(data.weeks);
+                setWeeklyLoading(false);
+            })
+            .catch((err) => {
+                setWeeklyError(err.message);
+                setWeeklyLoading(false);
             });
     }, [capsuleData]);
 
@@ -398,117 +538,232 @@ export default function Statistics() {
                 <section className={styles.section}>
                     <h2 className={styles.sectionTitle}>Era Timeline</h2>
                     <p className={styles.sectionSubtitle}>
-                        How your decade mix has shifted over time. A new point
-                        is saved whenever it changes.
+                        Your decade mix averaged by calendar week, or every
+                        saved shift. A new point is stored whenever it changes.
                     </p>
 
-                    {historyLoading && (
-                        <p className={styles.statusText}>
-                            Reading your era history...
-                        </p>
-                    )}
-                    {historyError && (
-                        <p className={styles.errorText}>{historyError}</p>
-                    )}
+                    <div className={styles.timelineToggleGroup}>
+                        <button
+                            type="button"
+                            className={`${styles.timelineToggle} ${timelineView === "weekly" ? styles.timelineToggleActive : ""}`}
+                            onClick={() => setTimelineView("weekly")}
+                        >
+                            Weekly
+                        </button>
+                        <button
+                            type="button"
+                            className={`${styles.timelineToggle} ${timelineView === "changes" ? styles.timelineToggleActive : ""}`}
+                            onClick={() => setTimelineView("changes")}
+                        >
+                            Changes
+                        </button>
+                    </div>
 
-                    {!historyLoading &&
-                        !historyError &&
-                        orderedHistory.length === 0 && (
-                            <p className={styles.timelineEmpty}>
-                                No era changes recorded yet. This timeline grows
-                                as your listening shifts.
-                            </p>
-                        )}
+                    {timelineView === "weekly" ? (
+                        <>
+                            {(capsuleLoading || weeklyLoading) && (
+                                <p className={styles.statusText}>
+                                    Averaging your weeks...
+                                </p>
+                            )}
+                            {weeklyError && (
+                                <p className={styles.errorText}>{weeklyError}</p>
+                            )}
 
-                    {!historyLoading &&
-                        !historyError &&
-                        orderedHistory.length > 0 && (
-                            <>
-                                <div className={styles.timelineList}>
-                                    {visibleHistory.map((entry, index) => {
-                                        const totalScore = entry.eras.reduce(
-                                            (sum, era) => sum + era.score,
-                                            0,
-                                        );
-                                        const erasWithScore = entry.eras.filter(
-                                            (era) => era.score > 0,
-                                        );
-                                        return (
-                                            <div
-                                                key={entry.id}
-                                                className={`${styles.timelineRow} ${styles.fade}`}
-                                                style={{
-                                                    animationDelay: `${index * 50}ms`,
-                                                }}
-                                            >
-                                                <div className={styles.timelineDate}>
-                                                    {formatHistoryDate(
-                                                        entry.createdAt,
-                                                    )}
-                                                </div>
+                            {capsuleData &&
+                                !weeklyLoading &&
+                                !weeklyError &&
+                                weeklyHistory.length === 0 && (
+                                    <p className={styles.timelineEmpty}>
+                                        No weekly era data in the last 26 weeks
+                                        yet. This timeline grows as your
+                                        listening shifts.
+                                    </p>
+                                )}
+
+                            {!weeklyLoading &&
+                                !weeklyError &&
+                                weeklyHistory.length > 0 && (
+                                    <div className={styles.timelineList}>
+                                        {weeklyHistory.map((week, index) => {
+                                            const segments = week.eras.filter(
+                                                (era) => era.percentage > 0,
+                                            );
+                                            const label = `${week.sampleCount} recorded ${week.sampleCount === 1 ? "distribution" : "distributions"}`;
+                                            return (
                                                 <div
-                                                    className={styles.timelineBadge}
+                                                    key={week.weekStart}
+                                                    className={`${styles.timelineRow} ${styles.fade}`}
                                                     style={{
-                                                        backgroundColor:
-                                                            eraColors[
-                                                                entry
-                                                                    .dominantDecade
-                                                            ] ??
-                                                            colors.sunflower,
+                                                        animationDelay: `${index * 50}ms`,
                                                     }}
                                                 >
-                                                    {entry.dominantDecade}
+                                                    <div
+                                                        className={`${styles.timelineDate} ${styles.timelineWeek}`}
+                                                    >
+                                                        <span>
+                                                            {formatWeekRange(
+                                                                week.weekStart,
+                                                                week.weekEnd,
+                                                            )}
+                                                        </span>
+                                                        <span
+                                                            className={
+                                                                styles.timelineSample
+                                                            }
+                                                        >
+                                                            {label}
+                                                        </span>
+                                                    </div>
+                                                    <div
+                                                        className={
+                                                            styles.timelineBadge
+                                                        }
+                                                        style={{
+                                                            backgroundColor:
+                                                                week.dominantDecade
+                                                                    ? (eraColors[
+                                                                          week
+                                                                              .dominantDecade
+                                                                      ] ??
+                                                                      colors.sunflower)
+                                                                    : "transparent",
+                                                        }}
+                                                    >
+                                                        {week.dominantDecade ??
+                                                            "—"}
+                                                    </div>
+                                                    <EraTimelineBar
+                                                        segments={segments}
+                                                    />
                                                 </div>
-                                                <div className={styles.timelineBar}>
-                                                    {totalScore > 0 &&
-                                                        erasWithScore.map((era) => {
-                                                            const percentage =
-                                                                Math.round(
-                                                                    (era.score /
-                                                                        totalScore) *
-                                                                        100,
-                                                                );
-                                                            return (
-                                                                <span
-                                                                    key={era.decade}
-                                                                    className={
-                                                                        styles.timelineSegment
-                                                                    }
-                                                                    style={{
-                                                                        width: `${percentage}%`,
-                                                                        backgroundColor:
-                                                                            eraColors[
-                                                                                era
-                                                                                    .decade
-                                                                            ] ??
-                                                                            colors.sunflower,
-                                                                    }}
-                                                                    title={`${era.decade}: ${percentage}%`}
-                                                                />
-                                                            );
-                                                        })}
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-
-                                {orderedHistory.length >
-                                    RECENT_HISTORY_LIMIT && (
-                                    <button
-                                        type="button"
-                                        className={styles.timelineToggle}
-                                        onClick={() =>
-                                            setShowAllHistory((value) => !value)
-                                        }
-                                    >
-                                        {showAllHistory
-                                            ? "Show less"
-                                            : `Show all (${orderedHistory.length})`}
-                                    </button>
+                                            );
+                                        })}
+                                    </div>
                                 )}
-                            </>
-                        )}
+                        </>
+                    ) : (
+                        <>
+                            {(capsuleLoading || historyLoading) && (
+                                <p className={styles.statusText}>
+                                    Reading your era history...
+                                </p>
+                            )}
+                            {historyError && (
+                                <p className={styles.errorText}>
+                                    {historyError}
+                                </p>
+                            )}
+
+                            {capsuleData &&
+                                !historyLoading &&
+                                !historyError &&
+                                orderedHistory.length === 0 && (
+                                    <p className={styles.timelineEmpty}>
+                                        No era changes recorded yet. This
+                                        timeline grows as your listening shifts.
+                                    </p>
+                                )}
+
+                            {!historyLoading &&
+                                !historyError &&
+                                orderedHistory.length > 0 && (
+                                    <>
+                                        <div className={styles.timelineList}>
+                                            {visibleHistory.map(
+                                                (entry, index) => {
+                                                    const totalScore =
+                                                        entry.eras.reduce(
+                                                            (sum, era) =>
+                                                                sum + era.score,
+                                                            0,
+                                                        );
+                                                    const erasWithScore =
+                                                        entry.eras.filter(
+                                                            (era) =>
+                                                                era.score > 0,
+                                                        );
+                                                    const segments =
+                                                        totalScore > 0
+                                                            ? erasWithScore.map(
+                                                                  (era) => ({
+                                                                      decade: era.decade,
+                                                                      percentage:
+                                                                          Math.round(
+                                                                              (era.score /
+                                                                                  totalScore) *
+                                                                                  100,
+                                                                          ),
+                                                                  }),
+                                                              )
+                                                            : [];
+                                                    return (
+                                                        <div
+                                                            key={entry.id}
+                                                            className={`${styles.timelineRow} ${styles.fade}`}
+                                                            style={{
+                                                                animationDelay: `${index * 50}ms`,
+                                                            }}
+                                                        >
+                                                            <div
+                                                                className={
+                                                                    styles.timelineDate
+                                                                }
+                                                            >
+                                                                {formatHistoryDate(
+                                                                    entry.createdAt,
+                                                                )}
+                                                            </div>
+                                                            <div
+                                                                className={
+                                                                    styles.timelineBadge
+                                                                }
+                                                                style={{
+                                                                    backgroundColor:
+                                                                        eraColors[
+                                                                            entry
+                                                                                .dominantDecade
+                                                                        ] ??
+                                                                        colors.sunflower,
+                                                                }}
+                                                            >
+                                                                {
+                                                                    entry.dominantDecade
+                                                                }
+                                                            </div>
+                                                            <EraTimelineBar
+                                                                segments={
+                                                                    segments
+                                                                }
+                                                            />
+                                                        </div>
+                                                    );
+                                                },
+                                            )}
+                                        </div>
+
+                                        {orderedHistory.length >
+                                            RECENT_HISTORY_LIMIT && (
+                                            <button
+                                                type="button"
+                                                className={
+                                                    styles.timelineToggle
+                                                }
+                                                onClick={() =>
+                                                    setShowAllHistory(
+                                                        (value) => !value,
+                                                    )
+                                                }
+                                            >
+                                                {showAllHistory
+                                                    ? "Show less"
+                                                    : `Show all (${orderedHistory.length})`}
+                                            </button>
+                                        )}
+                                    </>
+                                )}
+                        </>
+                    )}
                 </section>
             </main>
         </div>

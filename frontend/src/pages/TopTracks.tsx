@@ -76,6 +76,7 @@ export default function TopTracks() {
         imageUrl: track.imageUrl,
         imageAlt: track.name,
         title: track.name,
+        tooltip: `${track.name} \u00b7 ${track.artist}${track.album ? ` \u00b7 ${track.album}` : ''}`,
         subtitle: <MetaLine>{track.artist}{track.album ? ` \u00b7 ${track.album}` : ''}</MetaLine>,
         loaded: !!loadedImages[track.spotifyId],
         onImageLoad: () => setLoadedImages((prev) => ({ ...prev, [track.spotifyId]: true })),

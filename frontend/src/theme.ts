@@ -5,6 +5,8 @@ export const colors = {
   inkSoft: '#59594B',
   coral: '#DD709F',
   sunflower: '#C2A76A',
+  silver: '#B9BDB5',
+  bronze: '#B5835A',
   mint: '#8FAE7C',
   grape: '#AD95C9',
   sky: '#7FA8A1',

@@ -38,6 +38,17 @@
   }
 }
 
+@keyframes tooltipIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
 .fade {
   animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -332,6 +343,12 @@
   color: var(--color-ink);
 }
 
+.timelineBarWrap {
+  flex: 1;
+  position: relative;
+  display: flex;
+}
+
 .timelineBar {
   flex: 1;
   display: flex;
@@ -344,6 +361,76 @@
 
 .timelineSegment {
   height: 100%;
+  cursor: default;
+  transition: filter 0.15s ease;
+}
+
+.timelineSegment:hover,
+.timelineSegment:focus-visible {
+  filter: brightness(1.12);
+}
+
+.timelineSegment:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.timelineBarWrap .timelineTooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 2px solid var(--color-ink);
+  background-color: var(--color-panel);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow: var(--sticker-2);
+  animation: tooltipIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: left 0.16s ease;
+}
+
+.timelineBarWrap .timelineTooltipDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1.5px solid var(--color-ink);
+}
+
+.timelineToggleGroup {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.timelineToggleGroup .timelineToggle {
+  margin-top: 0;
+}
+
+.timelineToggleActive {
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.timelineWeek {
+  width: 168px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timelineSample {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-ink-soft);
 }
 
 .timelineToggle {
@@ -387,7 +474,7 @@
     width: auto;
   }
 
-  .timelineBar {
+  .timelineBarWrap {
     flex-basis: 100%;
   }
 }
@@ -396,7 +483,13 @@
   .fade,
   .pop,
   .bar,
-  .ring {
+  .ring,
+  .timelineBarWrap .timelineTooltip {
     animation: none !important;
+  }
+
+  .timelineBarWrap .timelineTooltip,
+  .timelineSegment {
+    transition: none !important;
   }
 }

@@ -11,6 +11,10 @@ import {
     ERA_BUCKETS,
 } from "../services/era/eraService.js";
 import type { EraAnalysis, EraBucket } from "../services/era/eraService.js";
+import {
+    buildWeeklyHistory,
+    weekStartUtc,
+} from "../services/era/eraWeekly.js";
 
 const { Pool } = pkg;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -193,6 +197,54 @@ export const getEraHistory = async (req: Request, res: Response) => {
         return res.json({ history });
     } catch (error) {
         console.error("Error fetching era history:", error);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+const WEEKLY_WINDOW_WEEKS = 26;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const getWeeklyEraHistory = async (req: Request, res: Response) => {
+    try {
+        const user = await getSessionUser(req, prisma);
+        if (!user) {
+            return res
+                .status(401)
+                .json({ error: "No user found. Please log in first." });
+        }
+
+        const now = new Date();
+        const cutoff = new Date(
+            weekStartUtc(now).getTime() -
+                (WEEKLY_WINDOW_WEEKS - 1) * WEEK_MS,
+        );
+
+        const snapshots = await prisma.eraSnapshot.findMany({
+            where: {
+                userId: user.id,
+                createdAt: { gte: cutoff },
+            },
+            orderBy: { createdAt: "desc" },
+            take: 1000,
+            include: { eras: true },
+        });
+
+        const weeks = buildWeeklyHistory(
+            snapshots.map((snapshot) => ({
+                createdAt: snapshot.createdAt,
+                eras: snapshot.eras.map((era) => ({
+                    decade: era.decade,
+                    count: era.count,
+                    score: era.score,
+                })),
+            })),
+            now,
+            WEEKLY_WINDOW_WEEKS,
+        );
+
+        return res.json({ windowWeeks: WEEKLY_WINDOW_WEEKS, weeks });
+    } catch (error) {
+        console.error("Error fetching weekly era history:", error);
         res.status(500).json({ error: "Internal server error" });
     }
 };

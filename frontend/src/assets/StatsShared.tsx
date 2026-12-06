@@ -1,6 +1,6 @@
 import React from 'react';
 import Sidebar from '../components/Sidebar';
-import { Crown, Medal, Award } from 'lucide-react';
+import { Crown } from 'lucide-react';
 import { colors } from '../theme';
 import styles from '../styles/StatsShared.module.css';
 
@@ -17,10 +17,18 @@ export const timeRangeOptions: TimeRangeOption[] = [
     { id: 'long_term', label: 'All Time' },
 ];
 
-export const podiumStyle: Record<number, { icon: typeof Crown; accent: string }> = {
-    0: { icon: Crown, accent: colors.sunflower },
-    1: { icon: Medal, accent: colors.sky },
-    2: { icon: Award, accent: colors.mint },
+export const podiumStyle: Record<
+    number,
+    { icon?: typeof Crown; rank: string; ordinal: string; accent: string }
+> = {
+    0: {
+        icon: Crown,
+        rank: '1',
+        ordinal: '1st',
+        accent: colors.sunflower,
+    },
+    1: { rank: '2', ordinal: '2nd', accent: colors.silver },
+    2: { rank: '3', ordinal: '3rd', accent: colors.bronze },
 };
 
 const podiumSizeClass: Record<number, string> = {
@@ -151,6 +159,7 @@ export interface StatsItem {
     imageUrl: string | null;
     imageAlt: string;
     title: string;
+    tooltip?: string;
     subtitle: React.ReactNode;
     loaded: boolean;
     onImageLoad: () => void;
@@ -164,19 +173,43 @@ export function PodiumRow({ items }: { items: StatsItem[] }) {
         <div className={styles.podiumRow}>
             {order.map((idx) => {
                 const item = items[idx];
-                const { icon: MedalIcon, accent } = podiumStyle[idx];
+                const { icon: MedalIcon, rank, ordinal, accent } =
+                    podiumStyle[idx];
                 const isFirst = idx === 0;
                 const avatarSize = isFirst ? 92 : 72;
+                const showTooltip = Boolean(item.tooltip);
                 return (
                     <div
                         key={item.key}
                         className={`${styles.podiumCard} ${podiumSizeClass[idx]}`}
                     >
+                        {showTooltip && (
+                            <span
+                                className={styles.hoverBubble}
+                                role="tooltip"
+                            >
+                                {item.tooltip}
+                            </span>
+                        )}
+
                         <div
                             className={styles.podiumMedal}
                             style={{ backgroundColor: accent }}
+                            role="img"
+                            aria-label={`${ordinal} place`}
                         >
-                            <MedalIcon size={17} color={colors.ink} strokeWidth={2.4} />
+                            {MedalIcon ? (
+                                <MedalIcon
+                                    size={17}
+                                    color={colors.ink}
+                                    strokeWidth={2.4}
+                                    aria-hidden="true"
+                                />
+                            ) : (
+                                <span className={styles.podiumRank}>
+                                    {rank}
+                                </span>
+                            )}
                         </div>
 
                         <Avatar
@@ -188,7 +221,8 @@ export function PodiumRow({ items }: { items: StatsItem[] }) {
                         />
 
                         <div
-                            className={`${styles.podiumTitle} ${isFirst ? styles.podiumTitleFirst : ''}`}
+                            className={`${styles.podiumTitle} ${isFirst ? styles.podiumTitleFirst : ''} ${showTooltip ? styles.podiumTitleTruncate : ''}`}
+                            aria-label={showTooltip ? item.tooltip : undefined}
                         >
                             {item.title}
                         </div>
@@ -205,28 +239,49 @@ export function StatsList({ items, startRank = 4 }: { items: StatsItem[]; startR
     if (items.length === 0) return null;
     return (
         <div className={styles.list}>
-            {items.map((item, i) => (
-                <div
-                    key={item.key}
-                    className={styles.row}
-                    style={{ animationDelay: `${i * 40}ms` }}
-                >
-                    <div className={styles.rankBadge}>{i + startRank}</div>
+            {items.map((item, i) => {
+                const showTooltip = Boolean(item.tooltip);
+                return (
+                    <div
+                        key={item.key}
+                        className={styles.row}
+                        style={{ animationDelay: `${i * 40}ms` }}
+                    >
+                        {showTooltip && (
+                            <span
+                                className={styles.hoverBubble}
+                                role="tooltip"
+                            >
+                                {item.tooltip}
+                            </span>
+                        )}
 
-                    <Avatar
-                        imageUrl={item.imageUrl}
-                        alt={item.imageAlt}
-                        size={46}
-                        loaded={item.loaded}
-                        onLoad={item.onImageLoad}
-                    />
+                        <div className={styles.rankBadge}>{i + startRank}</div>
 
-                    <div className={styles.rowBody}>
-                        <div className={styles.rowTitle}>{item.title}</div>
-                        {item.subtitle}
+                        <Avatar
+                            imageUrl={item.imageUrl}
+                            alt={item.imageAlt}
+                            size={46}
+                            loaded={item.loaded}
+                            onLoad={item.onImageLoad}
+                        />
+
+                        <div
+                            className={`${styles.rowBody} ${showTooltip ? styles.rowBodyTruncate : ''}`}
+                        >
+                            <div
+                                className={`${styles.rowTitle} ${showTooltip ? styles.rowTitleTruncate : ''}`}
+                                aria-label={
+                                    showTooltip ? item.tooltip : undefined
+                                }
+                            >
+                                {item.title}
+                            </div>
+                            {item.subtitle}
+                        </div>
                     </div>
-                </div>
-            ))}
+                );
+            })}
         </div>
     );
 }

@@ -200,7 +200,56 @@
   opacity: 0;
 }
 
+.hoverBubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translate(-50%, 6px);
+  max-width: min(300px, 82vw);
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 2px solid var(--color-ink);
+  background-color: var(--color-panel);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+  box-shadow: var(--sticker-2);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 5;
+}
+
+.hoverBubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+  border-top-color: var(--color-ink);
+}
+
+.podiumCard .hoverBubble {
+  bottom: calc(100% + 26px);
+}
+
+.podiumCard:hover .hoverBubble,
+.podiumCard:focus-within .hoverBubble,
+.row:hover .hoverBubble,
+.row:focus-within .hoverBubble {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -215,6 +264,7 @@
 
 .row:hover {
   transform: translate(-2px, -2px);
+  z-index: 4;
 }
 
 .row:hover .avatar {
@@ -248,11 +298,23 @@
   gap: 4px;
 }
 
+.rowBodyTruncate {
+  flex: 1;
+  min-width: 0;
+}
+
 .rowTitle {
   color: var(--color-ink);
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 600;
+}
+
+.rowTitleTruncate {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .list {
@@ -292,6 +354,7 @@
 .podiumCard:hover {
   --stats-rot: 0deg;
   transform: translateY(calc(var(--stats-lift) - 4px)) rotate(0deg);
+  z-index: 4;
 }
 
 .podiumFirst {
@@ -334,12 +397,28 @@
   transform: translateX(-50%) scale(1.12) rotate(-8deg);
 }
 
+.podiumRank {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-ink);
+}
+
 .podiumTitle {
   color: var(--color-ink);
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
+}
+
+.podiumTitleTruncate {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .podiumTitleFirst {
@@ -385,10 +464,15 @@
 }
 
 .metaLine {
+  display: block;
+  max-width: 100%;
   color: var(--color-ink-soft);
   font-size: 13px;
   font-family: var(--font-body);
   font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 680px) {
@@ -413,7 +497,8 @@
   .avatar,
   .rankBadge,
   .podiumCard,
-  .podiumMedal {
+  .podiumMedal,
+  .hoverBubble {
     animation: none !important;
     transition: none !important;
   }
