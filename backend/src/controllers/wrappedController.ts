@@ -7,14 +7,14 @@ import { getValidAccessToken, SpotifyAuthError } from '../lib/spotify.js';
 import {
     getCachedInsight,
     getOrBuildWrapped,
-} from '../services/wrappedService.js';
-import { WrappedRefreshCooldownError } from '../services/wrappedRefresh.js';
+} from '../services/wrapped/wrappedService.js';
+import { WrappedRefreshCooldownError } from '../services/wrapped/refresh.js';
 import {
     isWrappedTimeRange,
     RANGE_LABELS,
     WRAPPED_TIME_RANGES,
-} from '../services/wrappedTypes.js';
-import type { WrappedTimeRange } from '../services/wrappedTypes.js';
+} from '../services/wrapped/types.js';
+import type { WrappedTimeRange } from '../services/wrapped/types.js';
 
 const { Pool } = pkg;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });

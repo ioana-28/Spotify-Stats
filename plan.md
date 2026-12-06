@@ -76,27 +76,27 @@ Use **`127.0.0.1` everywhere** — frontend, API, and the Spotify redirect URI. 
 - [x] Decouple artist/track snapshots: Top Artists stores only artists, Top Tracks stores only tracks; the dashboard reads the latest artist snapshot and latest track snapshot separately. Queries filter to snapshots that actually contain that list, so no cross-copy and no empty-panel mixups.
 
 ### Feature 3 — Genre breakdown
-- [x] Genre source pipeline: **MusicBrainz primary, Last.fm fallback**.
-      - `services/musicBrainzService.ts`: artist search returns `tags` (not `genres`); serialized at ~1 request/sec per MusicBrainz policy; meaningful `User-Agent` (override with `MUSICBRAINZ_USER_AGENT`).
-      - `services/lastFmService.ts`: existing top-tags call, now up to 5 tags (fallback only).
-      - `services/genreService.ts`: per-artist resolution, canonical-genre filtering, DB cache, MusicBrainz budget, Last.fm concurrency.
+- [x] Genre source pipeline: **MusicBrainz primary, iTunes fallback**.
+      - `services/genre/providers/musicBrainzService.ts`: artist search returns `tags` (not `genres`); serialized at ~1 request/sec per MusicBrainz policy; meaningful `User-Agent` (override with `MUSICBRAINZ_USER_AGENT`).
+      - `services/genre/providers/itunesService.ts`: iTunes artist search fallback (single primary genre).
+      - `services/genre/genreService.ts`: per-artist resolution, canonical-genre filtering, DB cache, MusicBrainz budget, iTunes call budget.
 - [x] Caching + throttling:
       - New `ArtistGenreCache` table (`nameKey` unique, `genres`, `source`, `updatedAt`); migration `20261125201710_add_artist_genre_cache`.
-      - TTLs: MusicBrainz 30 days, Last.fm 7 days, empty result 1 day.
-      - MusicBrainz calls serialized at ~1.1s; Last.fm capped at 4 concurrent requests.
-      - `GENRE_MB_BUDGET` (default **10**): only the top-ranked artists try MusicBrainz; the rest go straight to Last.fm so cold loads stay reasonable. If MusicBrainz fails (e.g. 503), remaining MB attempts are skipped and everything falls back to Last.fm.
-- [x] Broad categories: `services/genreCategoryMapper.ts` maps raw tags to Pop, Rock, Hip-Hop/Rap, R&B/Soul, Electronic/Dance, Indie/Alternative, Metal, Punk, Country, Folk/Acoustic, Jazz, Blues, Classical, Latin, Reggae, World, Soundtrack, Other.
+      - TTLs: MusicBrainz 30 days, iTunes 30 days, empty result 1 day.
+      - MusicBrainz calls serialized at ~1.1s; iTunes calls serialized at ~3.2s.
+      - `GENRE_SYNC_BUDGET` (default **10**): only the top-ranked artists resolve synchronously; the rest use the cache and are queued for background warm-up. If MusicBrainz fails (e.g. 503), remaining MB attempts are skipped and everything falls back to iTunes.
+- [x] Broad categories: `services/genre/categories.ts` maps raw tags to Pop, Rock, Hip-Hop/Rap, R&B/Soul, Electronic/Dance, Indie/Alternative, Metal, Punk, Country, Folk/Acoustic, Jazz, Blues, Classical, Latin, Reggae, World, Soundtrack, Other.
 - [x] Per-artist categories are de-duplicated before scoring: an artist tagged `dance pop` + `electropop` counts once toward Pop.
 - [x] **"Other" is never shown as a genre**: unmapped tags are excluded from both the list and the percentage denominator, so `Other` can't rank first.
-- [x] Junk filtering for Last.fm tags: `isJunkTag()` removes decades/years (`80s`), nationalities/locations (`australian`, `texas`, `puerto rico`), artist names (any of the user's top-artist names, e.g. "Ariana Grande"), and generic phrases (`my top songs`). Seeded `JUNK_TAGS` still covers `seen live`, `favourite`, etc.
+- [x] Junk filtering for provider tags: `isJunkTag()` removes decades/years (`80s`), nationalities/locations (`australian`, `texas`, `puerto rico`), artist names (any of the user's top-artist names, e.g. "Ariana Grande"), and generic phrases (`my top songs`). Seeded `JUNK_TAGS` still covers `seen live`, `favourite`, etc.
 - [x] Existing cached rows were re-cleaned so the junk already stored no longer appears.
 - [x] Empty state message on the Genres page now reads "Not enough genre data yet."
 
 **Notes / trade-offs**
 - Cold load (uncached artists) can take roughly 5–15s due to MusicBrainz's 1 req/sec limit; cached loads are instant. Verified on 5 artists: **4.9s cold → 0.7s warm**.
-- Only the top `GENRE_MB_BUDGET` artists per time range get MusicBrainz-quality genres; tail artists use Last.fm and are cached. If a Last.fm-cached artist later enters the MB budget, it upgrades after the 7-day TTL.
+- Only the top `GENRE_SYNC_BUDGET` artists per time range resolve synchronously; tail artists use the cache and are queued for background warm-up. If a cached artist later enters the sync budget, it upgrades after the provider TTL.
 - The MusicBrainz canonical genre list is fetched once and cached in memory; if that fetch fails (MusicBrainz can return 503), it is **not cached as empty** — the next request retries.
-- Optional env vars: `MUSICBRAINZ_USER_AGENT` (include contact/URL), `GENRE_MB_BUDGET`.
+- Optional env vars: `MUSICBRAINZ_USER_AGENT` (include contact/URL), `GENRE_SYNC_BUDGET`.
 
 ### Feature 4 — Decade / release-year analysis
 - [x] Surface era history in the UI: new **"Era Timeline"** section on Statistics using `GET /api/stats/time-capsule/history`.
@@ -317,3 +317,4 @@ optional at runtime (no key → templated copy) and always falls back per slide.
 | 2026-12-05 | 4 | Wrapped slideshow: `WrappedSnapshot` (migration `20261205113355_add_wrapped_snapshots`), metrics/archetype/copy/AI services, `/api/wrapped` + `/refresh` + `/insight`, `/wrapped` UI with 3 themes and 9 slide layouts, Dashboard listening-read card; DeepSeek optional with per-slide template fallback | `prisma migrate dev` + `prisma generate`; backend `tsc --noEmit` clean; frontend `npm run build` clean; lint only the 7 pre-existing unrelated errors; route smoke: all three endpoints 401 unauthenticated; pure metrics/archetype spot checks passed. Live authenticated build pending |
 | 2026-12-06 | 4 | AI output validation: `validateWrappedAiCopy` returns `{ copy, errors, missing, partial }`; statuses `generated/partial/invalid/failed`; prompt requires all 9 keys with `headline` + `body`; `npm run check:wrapped-ai` offline fixtures + `--live` | backend `tsc --noEmit` clean; 10/10 offline checks passed; live DeepSeek call returned `generated` with all 9 slides; frontend `npm run build` clean; lint only the 7 pre-existing unrelated errors |
 | 2026-12-06 | 4 | Wrapped refresh cooldown: server-side `429` + `Retry-After` (`WRAPPED_REFRESH_COOLDOWN_HOURS`, default 72h, `0` disables); stage shows `Updated X ago` + **Stale** pill + `Refresh in 2d 4h`; `ApiError` carries the error body | backend `tsc --noEmit` clean; 5/5 refresh checks passed; temp-DB forced-refresh test threw `WrappedRefreshCooldownError` with `retryAfterSeconds=259200` (72h); frontend `npm run build` clean; lint only the 7 pre-existing unrelated errors |
+| 2026-12-06 | 4 | Services reorg: feature folders (`comparison/`, `era/`, `genre/`, `genre/providers/`, `wrapped/`); service files keep `*Service.ts`; non-service files drop redundant prefixes (`categories.ts`, `types.ts`, `metrics.ts`, `archetype.ts`, `copy.ts`, `refresh.ts`, `ai.ts`) | backend `tsc --noEmit` clean; `check:wrapped-ai` 10/10; `check:wrapped-refresh` all passed |

@@ -1,4 +1,4 @@
-import type { WrappedAxes } from './wrappedTypes.js';
+import type { WrappedAxes } from './types.js';
 
 export interface ArchetypeResult {
     code: string;

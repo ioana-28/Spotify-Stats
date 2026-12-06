@@ -1,9 +1,9 @@
 import axios from 'axios';
-import { WRAPPED_SLIDE_KEYS } from './wrappedCopy.js';
-import type { WrappedSlideKey } from './wrappedCopy.js';
-import type { WrappedAiStatus, WrappedAxes } from './wrappedTypes.js';
+import { WRAPPED_SLIDE_KEYS } from './copy.js';
+import type { WrappedSlideKey } from './copy.js';
+import type { WrappedAiStatus, WrappedAxes } from './types.js';
 
-export type { WrappedAiStatus } from './wrappedTypes.js';
+export type { WrappedAiStatus } from './types.js';
 
 export interface WrappedAiInput {
     rangeLabel: string;

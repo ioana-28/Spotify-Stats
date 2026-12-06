@@ -3,11 +3,11 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import {
     getCachedArtistGenres,
     resolveArtistGenres,
-} from './genreService.js';
-import type { ResolvedGenres } from './genreService.js';
-import { scheduleGenreWarmup } from './genreWarmupService.js';
-import { analyzeEras, extractYear } from './eraService.js';
-import { toBroadGenre } from './genreCategoryMapper.js';
+} from '../genre/genreService.js';
+import type { ResolvedGenres } from '../genre/genreService.js';
+import { scheduleGenreWarmup } from '../genre/genreWarmupService.js';
+import { analyzeEras, extractYear } from '../era/eraService.js';
+import { toBroadGenre } from '../genre/categories.js';
 import {
     clamp,
     genreShares,
@@ -15,24 +15,24 @@ import {
     topArtistConcentration,
     varietyRatio,
     weightedOverlap,
-} from './wrappedMetrics.js';
-import { resolveArchetype } from './wrappedArchetype.js';
+} from './metrics.js';
+import { resolveArchetype } from './archetype.js';
 import {
     templateCopy,
     templateGenreDescription,
     WRAPPED_SLIDE_KEYS,
-} from './wrappedCopy.js';
-import type { WrappedCopyContext, WrappedSlideKey } from './wrappedCopy.js';
-import { generateWrappedAi } from './wrappedAi.js';
+} from './copy.js';
+import type { WrappedCopyContext, WrappedSlideKey } from './copy.js';
+import { generateWrappedAi } from './ai.js';
 import type {
     WrappedAiCopy,
     WrappedAiStatus,
-} from './wrappedAi.js';
+} from './ai.js';
 import {
     computeRefreshState,
     cooldownMsFromEnv,
     WrappedRefreshCooldownError,
-} from './wrappedRefresh.js';
+} from './refresh.js';
 import type {
     WrappedArtist,
     WrappedAxes,
@@ -45,8 +45,8 @@ import type {
     WrappedStats,
     WrappedTimeRange,
     WrappedTrack,
-} from './wrappedTypes.js';
-import { RANGE_LABELS } from './wrappedTypes.js';
+} from './types.js';
+import { RANGE_LABELS } from './types.js';
 
 interface RawArtist {
     id?: string;

@@ -9,8 +9,8 @@ import {
     analyzeEras,
     eraDistributionKey,
     ERA_BUCKETS,
-} from "../services/eraService.js";
-import type { EraAnalysis, EraBucket } from "../services/eraService.js";
+} from "../services/era/eraService.js";
+import type { EraAnalysis, EraBucket } from "../services/era/eraService.js";
 
 const { Pool } = pkg;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });

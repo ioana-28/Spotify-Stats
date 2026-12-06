@@ -4,8 +4,8 @@ import {
     generateWrappedAi,
     parseContent,
     validateWrappedAiCopy,
-} from '../src/services/wrappedAi.js';
-import type { WrappedAiInput } from '../src/services/wrappedAi.js';
+} from '../src/services/wrapped/ai.js';
+import type { WrappedAiInput } from '../src/services/wrapped/ai.js';
 
 const SLIDE_KEYS = [
     'intro',

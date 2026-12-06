@@ -8,10 +8,10 @@ import { getValidAccessToken, SpotifyAuthError } from "../lib/spotify.js";
 import {
     getCachedArtistGenres,
     resolveArtistGenres,
-} from "../services/genreService.js";
-import type { ResolvedGenres } from "../services/genreService.js";
-import { scheduleGenreWarmup } from "../services/genreWarmupService.js";
-import { toBroadGenre } from "../services/genreCategoryMapper.js";
+} from "../services/genre/genreService.js";
+import type { ResolvedGenres } from "../services/genre/genreService.js";
+import { scheduleGenreWarmup } from "../services/genre/genreWarmupService.js";
+import { toBroadGenre } from "../services/genre/categories.js";
 
 const { Pool } = pkg;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });

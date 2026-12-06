@@ -3,9 +3,9 @@ import type { PrismaClient } from '@prisma/client';
 import {
     getCachedArtistGenres,
     resolveArtistGenres,
-} from './genreService.js';
-import type { ResolvedGenres } from './genreService.js';
-import { scheduleGenreWarmup } from './genreWarmupService.js';
+} from '../genre/genreService.js';
+import type { ResolvedGenres } from '../genre/genreService.js';
+import { scheduleGenreWarmup } from '../genre/genreWarmupService.js';
 
 export const COMPARISON_RANGE = 'comparison';
 export const MAX_PROFILE_ITEMS = 50;

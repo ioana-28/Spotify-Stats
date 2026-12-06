@@ -1,10 +1,10 @@
 import type { ArtistGenreCache, PrismaClient } from '@prisma/client';
-import { getArtistGenres as getItunesGenres } from './itunesService.js';
+import { getArtistGenres as getItunesGenres } from './providers/itunesService.js';
 import {
   getCanonicalGenreSet,
   getMusicBrainzGenres,
-} from './musicBrainzService.js';
-import { isJunkTag } from './genreCategoryMapper.js';
+} from './providers/musicBrainzService.js';
+import { isJunkTag } from './categories.js';
 
 export type GenreSource = 'musicbrainz' | 'itunes' | 'lastfm' | 'none';
 

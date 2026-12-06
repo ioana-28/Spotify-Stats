@@ -3,8 +3,8 @@ import axios from "axios";
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pkg from 'pg';
-import { resolveArtistGenres } from "../services/genreService.js";
-import { scheduleGenreWarmup } from "../services/genreWarmupService.js";
+import { resolveArtistGenres } from "../services/genre/genreService.js";
+import { scheduleGenreWarmup } from "../services/genre/genreWarmupService.js";
 import { getSessionUser } from "../lib/session.js";
 import { getValidAccessToken, SpotifyAuthError } from "../lib/spotify.js";
 

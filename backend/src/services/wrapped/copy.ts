@@ -10,7 +10,7 @@ import type {
     WrappedGenre,
     WrappedStats,
     WrappedTrack,
-} from './wrappedTypes.js';
+} from './types.js';
 
 export interface SlideCopy {
     headline: string;

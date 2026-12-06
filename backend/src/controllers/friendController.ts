@@ -9,9 +9,9 @@ import {
     buildAndSaveComparisonProfile,
     COMPARISON_RANGE,
     getComparisonProfileStatus,
-} from '../services/comparisonProfileService.js';
-import { computeCompatibility } from '../services/comparisonService.js';
-import type { ComparisonProfile } from '../services/comparisonService.js';
+} from '../services/comparison/comparisonProfileService.js';
+import { computeCompatibility } from '../services/comparison/comparisonService.js';
+import type { ComparisonProfile } from '../services/comparison/comparisonService.js';
 
 const { Pool } = pkg;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });

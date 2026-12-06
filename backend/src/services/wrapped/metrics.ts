@@ -1,4 +1,4 @@
-import { toBroadGenre } from './genreCategoryMapper.js';
+import { toBroadGenre } from '../genre/categories.js';
 
 // Keeps a number inside [min, max] (default 0-100).
 export function clamp(value: number, min = 0, max = 100): number {

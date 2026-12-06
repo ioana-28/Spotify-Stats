@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { computeRefreshState } from '../src/services/wrappedRefresh.js';
+import { computeRefreshState } from '../src/services/wrapped/refresh.js';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;

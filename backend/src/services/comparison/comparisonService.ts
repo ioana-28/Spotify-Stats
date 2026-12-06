@@ -1,4 +1,4 @@
-import { toBroadGenre } from './genreCategoryMapper.js';
+import { toBroadGenre } from '../genre/categories.js';
 
 export interface ComparisonArtist {
     spotifyId: string;
