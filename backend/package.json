@@ -7,6 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
+    "check:wrapped-ai": "tsx scripts/check-wrapped-ai.ts",
+    "check:wrapped-refresh": "tsx scripts/check-wrapped-refresh.ts",
     "postinstall": "prisma generate"
   },
   "keywords": [],

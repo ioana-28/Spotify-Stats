@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
-import { Mic2, Music, Disc3, Radio, Pause } from 'lucide-react';
+import { Mic2, Music, Disc3, Radio, Pause, Sparkles } from 'lucide-react';
 import { colors } from '../theme';
 import styles from '../styles/Dashboard.module.css';
 import shared from '../styles/StatsShared.module.css';
@@ -49,6 +49,18 @@ interface CurrentlyPlayingResponse {
 
 interface CurrentlyPlaying extends CurrentlyPlayingResponse {
   fetchedAt: number;
+}
+
+interface ListeningRead {
+  insight: {
+    headline: string;
+    body: string;
+    source: 'ai' | 'template';
+  } | null;
+  archetype: string | null;
+  updatedAt: string | null;
+  timeRange: string | null;
+  rangeLabel: string | null;
 }
 
 function formatTime(ms: number): string {
@@ -102,6 +114,7 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [currentlyPlaying, setCurrentlyPlaying] = useState<CurrentlyPlaying | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [reading, setReading] = useState<ListeningRead | null>(null);
 
   useEffect(() => {
     fetch('http://127.0.0.1:5000/api/dashboard', { credentials: 'include' })
@@ -121,6 +134,17 @@ export default function Dashboard() {
         setError(err.message);
         setLoading(false);
       });
+  }, []);
+
+  useEffect(() => {
+    fetch('http://127.0.0.1:5000/api/wrapped/insight?timeRange=short_term', {
+      credentials: 'include',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: ListeningRead | null) => {
+        if (payload?.insight) setReading(payload);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -231,6 +255,7 @@ export default function Dashboard() {
           )}
 
           {!loading && !error && (
+            <>
             <div className={styles.bento}>
               <section
                 className={`${styles.card} ${styles.nowTile}`}
@@ -443,6 +468,38 @@ export default function Dashboard() {
                 )}
               </section>
             </div>
+
+            {reading?.insight && (
+              <section
+                className={styles.readTile}
+                aria-labelledby="listening-read-heading"
+              >
+                <div className={styles.readHead}>
+                  <span className={styles.chip} aria-hidden="true">
+                    <Sparkles size={14} />
+                  </span>
+                  <h2
+                    id="listening-read-heading"
+                    className={styles.listTitle}
+                  >
+                    Your listening read
+                  </h2>
+                  {reading.archetype && (
+                    <span className={styles.readBadge}>
+                      {reading.archetype}
+                    </span>
+                  )}
+                </div>
+                <p className={styles.readHeadline}>
+                  {reading.insight.headline}
+                </p>
+                {reading.rangeLabel && (
+                  <span className={styles.readRange}>{reading.rangeLabel}</span>
+                )}
+                <p className={styles.readBody}>{reading.insight.body}</p>
+              </section>
+            )}
+            </>
           )}
       </main>
     </div>

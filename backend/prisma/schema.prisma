@@ -23,6 +23,7 @@ model User {
   updatedAt    DateTime       @updatedAt
   snapshots    Snapshot[]
   eraSnapshots EraSnapshot[]
+  wrappedSnapshots WrappedSnapshot[]
   sentInvites     FriendInvite[] @relation("SentInvites")
   receivedInvites FriendInvite[] @relation("ReceivedInvites")
   friendshipsAsA  Friendship[]   @relation("FriendshipsA")
@@ -89,6 +90,21 @@ model ArtistGenreCache {
   genres    String[]
   source    String
   updatedAt DateTime @updatedAt
+}
+
+model WrappedSnapshot {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  timeRange   String
+  archetype   String
+  aiStatus    String   @default("disabled")
+  aiModel     String?
+  payload     Json
+  generatedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, timeRange])
 }
 
 enum InviteStatus {

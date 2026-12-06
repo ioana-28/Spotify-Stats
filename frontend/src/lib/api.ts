@@ -2,11 +2,13 @@ export const API_BASE = 'http://127.0.0.1:5000';
 
 export class ApiError extends Error {
     readonly status: number;
+    readonly data: unknown;
 
-    constructor(status: number, message: string) {
+    constructor(status: number, message: string, data: unknown = null) {
         super(message);
         this.name = 'ApiError';
         this.status = status;
+        this.data = data;
     }
 }
 
@@ -30,15 +32,17 @@ export async function api<T>(
 
     if (!response.ok) {
         let message = `Request failed (${response.status}).`;
+        let data: unknown = null;
         try {
             const body = (await response.json()) as { error?: string };
+            data = body;
             if (body?.error) message = body.error;
         } catch {
             if (response.status === 401) {
                 message = 'Please log in again.';
             }
         }
-        throw new ApiError(response.status, message);
+        throw new ApiError(response.status, message, data);
     }
 
     return (await response.json()) as T;

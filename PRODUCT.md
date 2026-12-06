@@ -27,11 +27,11 @@ Year-round, private-by-default analysis that goes past top-5 lists: decade/era t
 
 ## Capabilities and Constraints
 
-- Implemented: secure login with token refresh; top artists and top tracks (10-item lists, decoupled snapshots); genre breakdown with broad categories; decade/release-era analysis and Era Timeline; live now-playing with progress and podcast support.
-- Planned (from `plan.md`): mainstream-vs-underground score, animated Wrapped slideshow with AI text, friend comparison, listening history and activity patterns.
+- Implemented: secure login with token refresh; top artists and top tracks (10-item lists, decoupled snapshots); genre breakdown with broad categories; decade/release-era analysis and Era Timeline; live now-playing with progress and podcast support; animated Wrapped slideshow with 3 visual themes, a rules-based personality archetype, and an optional AI listening read (DeepSeek, cached in Supabase, template fallback).
+- Planned (from `plan.md`): mainstream-vs-underground score, friend comparison narrative, genre-page AI one-liners, listening history and activity patterns.
 - Spotify API limits are respected: MusicBrainz kept near 1 req/sec, Last.fm capped at 4 concurrent, recently-played limited to the last 50 plays (no backfill).
 - No scraping, no third-party analytics; listening data is private by default and never shared without explicit consent.
-- Undecided: deployment target and redirect URIs, LLM provider/budget for Wrapped text, play-history retention and privacy policy.
+- Undecided: deployment target and redirect URIs, DeepSeek budget/key provisioning for Wrapped text, play-history retention and privacy policy.
 
 ## Evidence on Hand
 

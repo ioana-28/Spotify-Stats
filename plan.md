@@ -3,7 +3,7 @@
 Working document. Update the checkboxes and the Progress Log as features land.
 **Do not commit or push until explicitly requested.**
 
-Last updated: 2026-11-30
+Last updated: 2026-12-06
 
 ---
 
@@ -15,9 +15,9 @@ Last updated: 2026-11-30
 | 2 | Top artists & top tracks | 🟢 Done | 10-item lists; artist and track snapshots decoupled (no cross-copy) |
 | 3 | Genre breakdown | 🟢 Done | MusicBrainz primary + Last.fm fallback; DB cache, throttling, broad categories |
 | 4 | Decade / release-year analysis | 🟢 Done | Time Capsule + Era Timeline UI (newest-first, 10 + show-all); multi-range repeats kept by design |
-| 5 | Mainstream vs. underground score | 🔴 Not started | `artist.popularity` already available from Spotify |
+| 5 | Mainstream vs. underground score | 🔴 Blocked | `artist.popularity` was removed for development-mode apps (Feb 2026); needs a new signal |
 | 6 | Now playing widget | 🟢 Done | Live progress bar, paused state shows current track, podcast episodes handled |
-| 7 | Animated Wrapped slideshow + AI text | 🔴 Not started | Needs slideshow UI + LLM integration |
+| 7 | Animated Wrapped slideshow + AI text | 🟢 Done | `/wrapped` slideshow, 3 themes, cached DeepSeek copy (optional, template fallback), Dashboard listening read; friend narrative + genre-page one-liners are follow-ups |
 | 8 | Friend comparison | 🟡 Partial | Step 6/7: full UI landed; two-account end-to-end pending |
 | 9 | Listening history & activity patterns | 🔴 Not started | Spotify only returns last 50 plays; needs periodic sync |
 
@@ -123,14 +123,108 @@ Use **`127.0.0.1` everywhere** — frontend, API, and the Spotify redirect URI. 
 
 ---
 
-## Phase 4 — Now playing / dashboard polish + Wrapped slideshow (Feature 7)
+## Phase 4 — Wrapped slideshow + AI insight (Feature 7)
 
-- [ ] Aggregate existing data (top artists/tracks, genres, eras, score) into slide payloads.
-- [ ] Build swipeable, animated slideshow component (count-up numbers, transitions).
-- [ ] Add AI-generated personalized text per slide:
-  - [ ] Choose provider + add key to env (server-side only).
-  - [ ] Generate text server-side, cache per user + snapshot to avoid repeat cost.
-  - [ ] Graceful fallback to template text if the LLM call fails.
+Scope: the slideshow only; the "now playing / dashboard polish" half is dropped. AI is
+optional at runtime (no key → templated copy) and always falls back per slide.
+
+### Decisions
+- Slides: Intro, Top artist (+ top 5), Top tracks (+ current obsession), Genres,
+  Eras (+ average release year), Discoveries & stability, Quirky stats, Personality,
+  Summary.
+- Time window: user picks `short_term` / `medium_term` / `long_term`. A true calendar
+  year is deferred until Phase 6 accumulates play history (Spotify has no date-range
+  top endpoint and only returns the last 50 plays).
+- Templates = reusable slide layouts; themes = selectable CSS-variable skins
+  (Matcha Rose, Cream Claret, After Hours). Canva is design reference only; the
+  runtime is CSS.
+- AI provider: **DeepSeek** (`deepseek-chat`), server-side only, optional
+  `DEEPSEEK_API_KEY`. Aggregates only — no Spotify ID, name, email, or track names.
+  The user's name is inserted server-side via a `{{name}}` placeholder.
+- AI still writes all 9 slides (decided). Replies are validated against the expected
+  shape and reported as `generated` / `partial` / `invalid` / `failed`. Valid fields
+  overlay the template copy; missing or malformed fields keep their template text.
+- Cache: `WrappedSnapshot` (one row per user + range) in the existing Supabase
+  Postgres. AI runs once per build; explicit refresh rebuilds.
+- Archetypes: four 0–100 axes (Novelty, Era, Breadth, Focus) → 4-bit code → a
+  16-name lookup table. Rules stay explainable in `wrappedArchetype.ts`.
+- Mainstream/underground score is **not** possible (`artist.popularity` removed for
+  development-mode apps). The Personality slide replaces it with the four axes.
+
+### Slides & data
+- [x] Intro — display name (server-side), range label, archetype teaser.
+- [x] Top artist — #1 + top 5, with resolved genres.
+- [x] Top tracks — top 5 + "current obsession" (rank jump vs. previous saved
+      snapshot, else the top recent track absent from all-time; hidden if neither).
+- [x] Genres — top broad genres (rank-weighted) + AI description of the sound.
+- [x] Eras — decade distribution for the selected range + average release year.
+- [x] Discoveries/stability — short-term artists absent from long-term + weighted
+      short-vs-long overlap.
+- [x] Quirky stats — explicit ratio, average song length, top-5 artist concentration.
+- [x] Personality — archetype + listening read (also shown as a Dashboard card).
+- [x] Summary — recap card (visual only; no download/public share yet).
+
+### Backend
+- [x] `WrappedSnapshot` model (`payload Json`, `archetype`, `aiStatus`, `aiModel`,
+      unique `(userId, timeRange)`) + migration `20261205113355_add_wrapped_snapshots`.
+- [x] `wrappedMetrics.ts` — stability, discovery rate, genre entropy, concentration,
+      variety, average year/length, explicit ratio.
+- [x] `wrappedArchetype.ts` — axes, thresholds, 16-name table.
+- [x] `wrappedCopy.ts` — deterministic fallback copy per slide.
+- [x] `wrappedAi.ts` — DeepSeek JSON call, validation, per-slide fallback, timeout.
+- [x] `wrappedService.ts` — fetch 6 top-50 lists, resolve genres, build + cache.
+- [x] `GET /api/wrapped?timeRange=`, `POST /api/wrapped/refresh`,
+      `GET /api/wrapped/insight?timeRange=` (cached read for Dashboard).
+
+### Frontend
+- [x] `/wrapped` route + sidebar entry; landing (range + theme) and full-screen stage.
+- [x] Slide registry: Intro, Hero, Podium, List, Breakdown, Counters, Personality,
+      Summary; staggered/animated transitions; reduced-motion support.
+- [x] Controls: story progress, prev/next, keyboard, swipe, preloaded images.
+- [x] Dashboard "Your listening read" card (cached insight, no build).
+
+### AI usefulness (Phase 4 bundle)
+- [x] Listening read — Wrapped Personality slide + Dashboard card.
+- [x] Genre description — Wrapped Genres slide.
+- [ ] Friend comparison narrative — **follow-up** (backend endpoint + Friends card).
+- [ ] Genre one-liners on the Genres page — **follow-up** (global cache per genre).
+- Deferred: artist recommendations (needs catalog validation), mood/energy (API
+  removed), natural-language Q&A.
+
+### AI response validation
+- [x] `validateWrappedAiCopy` returns `{ copy, errors, missing, partial }` instead of
+      silently returning `null`.
+- [x] Statuses: `disabled` (no key), `generated` (all 18 fields + genre description),
+      `partial` (some fields missing), `invalid` (nothing usable), `failed` (network /
+      empty / non-JSON).
+- [x] Strict shape checks: object root, object `slides`, object entries, non-empty
+      strings, 80/240 caps; unknown keys ignored.
+- [x] Prompt explicitly requires all 9 slide keys with `headline` and `body`.
+- [x] `npm run check:wrapped-ai` — offline fixtures (valid, fenced, partial, wrong
+      type, array, non-object, plain text, unknown key, empty); `-- --live` calls
+      DeepSeek and prints `status` / `missing` / `errors` / `raw`.
+- [x] Warn on `partial`/`invalid`; log the truncated raw reply only outside
+      production or with `WRAPPED_AI_DEBUG=1`.
+- [ ] Optional later: persist `aiError`, dev-only HTTP check endpoint, schema library,
+      fact guard.
+
+### Refresh & staleness (Wrapped stage)
+- [x] `WRAPPED_REFRESH_COOLDOWN_HOURS` (default `72`; `0` disables the cooldown).
+- [x] `wrappedRefresh.ts` — `computeRefreshState`, `cooldownMsFromEnv`,
+      `WrappedRefreshCooldownError` (no DB migration; uses `generatedAt`).
+- [x] `POST /api/wrapped/refresh` inside the cooldown returns `429` + `Retry-After`
+      and `refreshAvailableAt`; the cooldown is per user + range.
+- [x] Responses include `refreshAvailableAt`, `cooldownMs`, `canRefresh`.
+- [x] Wrapped stage shows `Updated X ago`, a **Stale** pill once refreshable, and a
+      disabled button labelled `Refresh in 2d 4h` until the cooldown ends.
+- [x] `ApiError` carries the parsed error body so a `429` can update the countdown.
+- [x] `npm run check:wrapped-refresh` covers fresh / inside / boundary / past /
+      disabled cooldown.
+
+### Env
+- `DEEPSEEK_API_KEY` (optional), `DEEPSEEK_MODEL` (default `deepseek-chat`),
+  `DEEPSEEK_BASE_URL` (default `https://api.deepseek.com`).
+- `WRAPPED_REFRESH_COOLDOWN_HOURS` (default `72`; `0` disables the refresh cooldown).
 
 ---
 
@@ -191,7 +285,7 @@ Use **`127.0.0.1` everywhere** — frontend, API, and the Spotify redirect URI. 
 - PKCE for the OAuth flow (deferred; optional for a confidential client).
 - MusicBrainz has a 1 req/sec limit, so first-time genre loads are slower; consider a background warm-up job/endpoint if it becomes annoying.
 - Set `MUSICBRAINZ_USER_AGENT` with real contact info (required by MusicBrainz) before any public deployment.
-- LLM provider and budget for Feature 7.
+- DeepSeek budget/key provisioning for Feature 7 (provider chosen; key optional, templates cover no-key runs).
 - How long to retain play history (Feature 9) and privacy implications.
 
 ---
@@ -220,3 +314,6 @@ Use **`127.0.0.1` everywhere** — frontend, API, and the Spotify redirect URI. 
 | 2026-11-30 | 5 | Friends: removed the header **Refresh** button, `refreshAll`, and `reloadKey`; profile/invites/friends load once on page open (browser refresh re-runs the auto-refresh). The comparison card's DB-only **Refresh** remains | `tsc -b` + `npm run build` clean; lint only the 7 pre-existing unrelated errors |
 | 2026-11-30 | 5 | Friends: added a collapse/expand chevron to the comparison card (visible when stats are shown); collapsed header keeps a compatibility score pill; selecting a friend re-expands the card | `tsc -b` + `npm run build` clean; lint only the 7 pre-existing unrelated errors |
 | 2026-11-30 | 5 | Friends: replaced the native `window.confirm` with an in-app remove-friend confirmation dialog (Cancel, Escape, or backdrop click; busy state and inline error; danger button) | `tsc -b` + `npm run build` clean; lint only the 7 pre-existing unrelated errors |
+| 2026-12-05 | 4 | Wrapped slideshow: `WrappedSnapshot` (migration `20261205113355_add_wrapped_snapshots`), metrics/archetype/copy/AI services, `/api/wrapped` + `/refresh` + `/insight`, `/wrapped` UI with 3 themes and 9 slide layouts, Dashboard listening-read card; DeepSeek optional with per-slide template fallback | `prisma migrate dev` + `prisma generate`; backend `tsc --noEmit` clean; frontend `npm run build` clean; lint only the 7 pre-existing unrelated errors; route smoke: all three endpoints 401 unauthenticated; pure metrics/archetype spot checks passed. Live authenticated build pending |
+| 2026-12-06 | 4 | AI output validation: `validateWrappedAiCopy` returns `{ copy, errors, missing, partial }`; statuses `generated/partial/invalid/failed`; prompt requires all 9 keys with `headline` + `body`; `npm run check:wrapped-ai` offline fixtures + `--live` | backend `tsc --noEmit` clean; 10/10 offline checks passed; live DeepSeek call returned `generated` with all 9 slides; frontend `npm run build` clean; lint only the 7 pre-existing unrelated errors |
+| 2026-12-06 | 4 | Wrapped refresh cooldown: server-side `429` + `Retry-After` (`WRAPPED_REFRESH_COOLDOWN_HOURS`, default 72h, `0` disables); stage shows `Updated X ago` + **Stale** pill + `Refresh in 2d 4h`; `ApiError` carries the error body | backend `tsc --noEmit` clean; 5/5 refresh checks passed; temp-DB forced-refresh test threw `WrappedRefreshCooldownError` with `retryAfterSeconds=259200` (72h); frontend `npm run build` clean; lint only the 7 pre-existing unrelated errors |
