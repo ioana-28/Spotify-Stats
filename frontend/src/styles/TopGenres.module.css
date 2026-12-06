@@ -35,6 +35,7 @@
 }
 
 .tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -49,21 +50,60 @@
   border: 2.5px solid var(--color-ink);
   box-shadow: var(--sticker-3);
   box-sizing: border-box;
-  overflow: hidden;
+  container-type: size;
   animation: rowIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
 }
 
-.tile:hover {
+.tile:hover,
+.tile:focus-within {
   transform: translate(-2px, -2px);
   box-shadow: var(--sticker-4);
+  z-index: 20;
+}
+
+.tile::after {
+  content: attr(data-genre);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  max-width: 260px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 2px solid var(--color-ink);
+  background-color: var(--color-ink);
+  color: var(--color-panel);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: var(--sticker-3);
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.tile:hover::after,
+.tile:focus-within::after {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .tileName {
   max-width: 100%;
+  width: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+  box-sizing: border-box;
   font-family: var(--font-display);
+  font-size: clamp(9px, 11cqmin, 20px);
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.3;
   color: var(--color-ink);
   white-space: nowrap;
   overflow: hidden;
@@ -71,43 +111,13 @@
 }
 
 .tilePct {
+  flex: 0 0 auto;
   font-family: var(--font-display);
+  font-size: clamp(13px, 22cqmin, 50px);
   font-weight: 600;
   line-height: 1;
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
-}
-
-.tileXL .tileName {
-  font-size: 20px;
-}
-
-.tileXL .tilePct {
-  font-size: 42px;
-}
-
-.tileL .tileName {
-  font-size: 16px;
-}
-
-.tileL .tilePct {
-  font-size: 28px;
-}
-
-.tileM .tileName {
-  font-size: 14px;
-}
-
-.tileM .tilePct {
-  font-size: 22px;
-}
-
-.tileS .tileName {
-  font-size: 12px;
-}
-
-.tileS .tilePct {
-  font-size: 18px;
 }
 
 .tileT {
@@ -118,11 +128,29 @@
 }
 
 .tileT .tileName {
-  font-size: 11px;
+  flex: 1 1 auto;
+  margin-right: 6px;
 }
 
 .tileT .tilePct {
-  font-size: 13px;
+  flex: 0 0 auto;
+}
+
+@container (max-height: 48px) {
+  .tile:not(.tileT) .tileName {
+    width: 100%;
+    margin-block: auto;
+    padding-right: 60px;
+    font-size: clamp(11px, 4cqw, 16px);
+  }
+
+  .tile:not(.tileT) .tilePct {
+    position: absolute;
+    top: 50%;
+    right: 13px;
+    font-size: clamp(15px, 5cqw, 24px);
+    transform: translateY(-50%);
+  }
 }
 
 @media (max-width: 680px) {
@@ -132,7 +160,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tile {
+  .tile,
+  .tile::after {
     animation: none !important;
     transition: none !important;
   }

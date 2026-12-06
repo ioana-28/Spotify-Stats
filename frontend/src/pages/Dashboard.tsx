@@ -148,24 +148,73 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    const fetchCurrentlyPlaying = () => {
-      fetch('http://127.0.0.1:5000/api/dashboard/currently-playing', {
-        credentials: 'include',
-      })
-        .then((res) => {
-          if (!res.ok) return null;
-          return res.json();
-        })
-        .then((payload: CurrentlyPlayingResponse | null) => {
-          if (payload) {
-            setCurrentlyPlaying({ ...payload, fetchedAt: Date.now() });
-          }
-        })
-        .catch(() => {});
+    let cancelled = false;
+    let timeoutId: number | undefined;
+
+    const POLL_INTERVAL_MS = 10000;
+    const TRACK_END_BUFFER_MS = 1000;
+
+    const scheduleNext = (delayMs: number) => {
+      if (cancelled) return;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(() => {
+        void fetchCurrentlyPlaying();
+      }, Math.max(0, delayMs));
     };
-    fetchCurrentlyPlaying();
-    const interval = setInterval(fetchCurrentlyPlaying, 10000);
-    return () => clearInterval(interval);
+
+    const nextDelay = (payload: CurrentlyPlayingResponse) => {
+      const activeTrack = payload.track;
+      if (payload.isPlaying && activeTrack && activeTrack.durationMs > 0) {
+        const remaining = activeTrack.durationMs - payload.progressMs;
+        if (remaining <= 0) return TRACK_END_BUFFER_MS;
+        return Math.min(POLL_INTERVAL_MS, remaining + TRACK_END_BUFFER_MS);
+      }
+      return POLL_INTERVAL_MS;
+    };
+
+    const fetchCurrentlyPlaying = async () => {
+      try {
+        const res = await fetch(
+          'http://127.0.0.1:5000/api/dashboard/currently-playing',
+          { credentials: 'include', cache: 'no-store' },
+        );
+
+        if (cancelled) return;
+
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+
+        if (!res.ok) {
+          scheduleNext(POLL_INTERVAL_MS);
+          return;
+        }
+
+        const payload = (await res.json()) as CurrentlyPlayingResponse;
+        if (cancelled) return;
+
+        setCurrentlyPlaying({ ...payload, fetchedAt: Date.now() });
+        scheduleNext(nextDelay(payload));
+      } catch {
+        if (!cancelled) scheduleNext(POLL_INTERVAL_MS);
+      }
+    };
+
+    const refetchNow = () => {
+      if (document.visibilityState === 'visible') scheduleNext(0);
+    };
+
+    scheduleNext(0);
+    document.addEventListener('visibilitychange', refetchNow);
+    window.addEventListener('focus', refetchNow);
+
+    return () => {
+      cancelled = true;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      document.removeEventListener('visibilitychange', refetchNow);
+      window.removeEventListener('focus', refetchNow);
+    };
   }, []);
 
   useEffect(() => {

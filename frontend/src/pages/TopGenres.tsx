@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Sidebar from '../components/Sidebar';
 import { colors } from '../theme';
 import shared from '../styles/StatsShared.module.css';
@@ -49,6 +49,80 @@ function tileSize(percentage: number): TileSize {
     return 't';
 }
 
+let measureContext: CanvasRenderingContext2D | null | undefined;
+
+function fitToWholeCharacters(el: HTMLSpanElement, text: string): string {
+    const width = el.clientWidth;
+    if (width <= 0) return text;
+
+    if (measureContext === undefined) {
+        measureContext = document.createElement('canvas').getContext('2d');
+    }
+    const ctx = measureContext;
+    if (!ctx) return text;
+
+    const style = window.getComputedStyle(el);
+    ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+
+    const available =
+        width -
+        parseFloat(style.paddingLeft || '0') -
+        parseFloat(style.paddingRight || '0') -
+        1;
+    if (available <= 0) return '';
+
+    if (ctx.measureText(text).width <= available) return text;
+
+    let lo = 0;
+    let hi = text.length;
+    let best = '';
+    while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (mid > 0 && ctx.measureText(`${text.slice(0, mid)}…`).width <= available) {
+            best = `${text.slice(0, mid)}…`;
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return best;
+}
+
+function GenreName({ genre }: { genre: string }) {
+    const ref = useRef<HTMLSpanElement>(null);
+    const [label, setLabel] = useState(genre);
+
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+
+        let active = true;
+
+        const update = () => {
+            if (!active) return;
+            setLabel(fitToWholeCharacters(el, genre));
+        };
+
+        update();
+
+        const observer = new ResizeObserver(update);
+        observer.observe(el);
+
+        void document.fonts.ready.then(update);
+
+        return () => {
+            active = false;
+            observer.disconnect();
+        };
+    }, [genre]);
+
+    return (
+        <span ref={ref} className={styles.tileName}>
+            {label}
+        </span>
+    );
+}
+
 function renderTreemap(items: TreemapItem[], dir: 'row' | 'col'): ReactNode {
     const [first, ...rest] = items;
     if (!first) return null;
@@ -64,13 +138,14 @@ function renderTreemap(items: TreemapItem[], dir: 'row' | 'col'): ReactNode {
     const tile = (
         <div
             className={`${styles.tile} ${sizeClass[tileSize(first.percentage)]}`}
+            data-genre={first.genre}
             style={{
                 flexBasis: `${basis}%`,
                 backgroundColor: first.color,
                 animationDelay: `${first.rank * 45}ms`,
             }}
         >
-            <span className={styles.tileName}>{first.genre}</span>
+            <GenreName genre={first.genre} />
             <span className={styles.tilePct}>{first.percentage}%</span>
         </div>
     );

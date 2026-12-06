@@ -149,12 +149,14 @@
 .nowTitle {
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.05;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  padding-bottom: 5px;
+  border-bottom: 3px solid var(--color-ink-14);
 }
 
 .nowMeta {
@@ -202,7 +204,7 @@
   text-align: right;
 }
 
-/* ── List tiles ────────────────────────────────────────────── */
+/* List tiles */
 
 .listTile {
   grid-column: span 6;
@@ -351,7 +353,7 @@
   text-overflow: ellipsis;
 }
 
-/* ── Listening read ────────────────────────────────────────── */
+/* Listening read */
 
 .readTile {
   margin-top: 16px;
@@ -413,7 +415,7 @@
   line-height: 1.5;
 }
 
-/* ── Error ─────────────────────────────────────────────────── */
+/* Error */
 
 .errorCard {
   padding: 22px 24px;
@@ -439,7 +441,7 @@
   font-weight: 700;
 }
 
-/* ── Loading ───────────────────────────────────────────────── */
+/* Loading */
 
 .skeletonBento {
   display: grid;
@@ -535,7 +537,7 @@
   border-radius: 5px;
 }
 
-/* ── Utilities ─────────────────────────────────────────────── */
+/* Utilities */
 
 .srOnly {
   position: absolute;
@@ -549,7 +551,7 @@
   border: 0;
 }
 
-/* ── Responsive ────────────────────────────────────────────── */
+/* Responsive */
 
 @media (max-width: 1020px) {
   .nowTile,

@@ -49,6 +49,7 @@ export const getDashboardData = async (req: Request, res: Response) => {
 };
 
 export const getCurrentlyPlayingTrack = async (req: Request, res: Response) => {
+    res.set('Cache-Control', 'no-store');
     try {
         const user = await getSessionUser(req, prisma);
         if (!user) {
