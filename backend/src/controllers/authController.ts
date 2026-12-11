@@ -30,7 +30,7 @@ function redirectWithError(res: Response, reason: string) {
 
 export const login = (req: Request, res: Response) => {
   const state = crypto.randomBytes(16).toString('hex');
-  const scope = 'user-read-private user-read-email user-top-read user-read-currently-playing user-library-read';
+  const scope = 'user-read-private user-top-read user-read-currently-playing user-library-read';
 
   res.cookie(OAUTH_STATE_COOKIE, state, {
     httpOnly: true,
@@ -120,7 +120,7 @@ export const callback = async (req: Request, res: Response) => {
       }
     });
 
-    const { id, email, display_name, images } = userProfileResponse.data;
+    const { id, display_name, images } = userProfileResponse.data;
     const avatarUrl = images && images.length > 0 ? images[0].url : null;
     const expiresAt = new Date(
       Date.now() + (Number(expires_in) || 3600) * 1000,
@@ -130,7 +130,6 @@ export const callback = async (req: Request, res: Response) => {
     await prisma.user.upsert({
       where: { id },
       update: {
-        email,
         displayName: display_name,
         avatarUrl,
         accessToken: access_token,
@@ -139,7 +138,6 @@ export const callback = async (req: Request, res: Response) => {
       },
       create: {
         id,
-        email,
         displayName: display_name,
         avatarUrl,
         accessToken: access_token,

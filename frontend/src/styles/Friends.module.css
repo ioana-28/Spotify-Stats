@@ -350,49 +350,68 @@
   gap: 8px;
 }
 
-.scoreCard {
+.verdict {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
-  padding: 20px;
+  gap: 16px 28px;
+  margin-top: 14px;
+  padding: 18px 20px;
   border: 2.5px solid var(--color-ink);
-  border-radius: 18px;
+  border-radius: 14px;
   background-color: var(--color-matcha);
   box-shadow: var(--sticker-4);
 }
 
+.scoreBlock {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.scoreText {
+  min-width: 0;
+}
+
 .scoreValue {
+  flex-shrink: 0;
   font-family: var(--font-display);
-  font-size: 56px;
+  font-size: clamp(42px, 6vw, 52px);
   font-weight: 600;
-  line-height: 1;
+  line-height: 0.9;
   color: var(--color-ink);
 }
 
 .scorePercent {
-  font-size: 26px;
+  font-size: 0.48em;
 }
 
 .scoreLabel {
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
+  line-height: 1.15;
   color: var(--color-ink);
 }
 
 .scoreNote {
-  margin: 6px 0 0;
+  max-width: 30ch;
+  margin: 4px 0 0;
   font-family: var(--font-body);
   font-size: 12px;
   font-weight: 700;
+  line-height: 1.35;
   color: var(--color-ink-soft);
 }
 
 .breakdown {
   display: flex;
+  flex: 1 1 280px;
   flex-direction: column;
-  gap: 14px;
-  margin-top: 18px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .breakdownTop {
@@ -416,8 +435,8 @@
 }
 
 .barTrack {
-  height: 14px;
-  margin-top: 6px;
+  height: 12px;
+  margin-top: 5px;
   border: 2.5px solid var(--color-ink);
   border-radius: 999px;
   background-color: var(--color-panel);
@@ -430,41 +449,100 @@
   transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.section {
-  margin-top: 22px;
-}
-
-.sectionTitle {
+.tabs {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--color-ink);
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1.5px dashed var(--color-ink-14);
 }
 
-.sectionCount {
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 2.5px solid var(--color-ink);
+  background-color: var(--color-panel);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.tab:hover {
+  transform: translate(-1px, -1px);
+}
+
+.tab:focus-visible {
+  outline: 2.5px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.tabActive {
+  background-color: var(--color-sunflower);
+  box-shadow: var(--sticker-2);
+  transform: translate(-1px, -1px);
+}
+
+.tabCount {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
   border-radius: 999px;
   border: 2px solid var(--color-ink);
   background-color: var(--color-sunflower);
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
+  line-height: 1;
+}
+
+.panel {
+  max-height: 340px;
+  margin-top: 14px;
+  padding-right: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-soft) transparent;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel:focus-visible {
+  outline: 2.5px solid var(--color-ink);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.panel::-webkit-scrollbar {
+  width: 10px;
+}
+
+.panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.panel::-webkit-scrollbar-thumb {
+  border: 2px solid var(--color-paper);
+  border-radius: 999px;
+  background-color: var(--color-ink-soft);
 }
 
 .sharedGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
   gap: 10px;
-  margin-top: 12px;
 }
 
 .sharedArtist {
@@ -512,13 +590,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 12px;
-}
-
-.scrollArea {
-  max-height: 320px;
-  overflow-y: auto;
-  padding-right: 4px;
 }
 
 .trackRow {
@@ -574,7 +645,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
 }
 
 .genreChip {
@@ -726,12 +796,45 @@
   .trackRanks {
     display: none;
   }
+
+  .panel {
+    max-height: none;
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .scoreBlock {
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .scoreNote {
+    max-width: none;
+  }
+
+  .tabs {
+    gap: 8px;
+  }
+
+  .tab {
+    padding: 7px 11px;
+    font-size: 13px;
+  }
+
+  .tabCount {
+    min-width: 18px;
+    height: 18px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .button,
   .iconButton,
   .chevronButton,
+  .tab,
   .barFill,
   .spinner {
     animation: none !important;

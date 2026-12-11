@@ -162,6 +162,8 @@ function MissingProfileNotice({
     );
 }
 
+type ComparisonTab = 'artists' | 'tracks' | 'genres';
+
 function ComparisonBody({
     comparison,
 }: {
@@ -172,39 +174,58 @@ function ComparisonBody({
     const compatibility = comparison.compatibility ?? 0;
     const friendName = friend.displayName ?? 'your friend';
 
+    const tabs: { id: ComparisonTab; label: string; count: number }[] = [
+        { id: 'artists', label: 'Artists', count: sharedArtists.length },
+        { id: 'tracks', label: 'Tracks', count: sharedTracks.length },
+        { id: 'genres', label: 'Genres', count: sharedGenres.length },
+    ];
+    const [activeTab, setActiveTab] = useState<ComparisonTab>('artists');
+
+    const moveTab = (direction: 1 | -1) => {
+        const currentIndex = tabs.findIndex((tab) => tab.id === activeTab);
+        const nextIndex =
+            (currentIndex + direction + tabs.length) % tabs.length;
+        setActiveTab(tabs[nextIndex].id);
+        document
+            .getElementById(`comparison-tab-${tabs[nextIndex].id}`)
+            ?.focus();
+    };
+
     return (
         <>
-            <div className={styles.scoreCard}>
-                <div className={styles.scoreValue}>
-                    {compatibility}
-                    <span className={styles.scorePercent}>%</span>
-                </div>
-                <div>
-                    <div className={styles.scoreLabel}>
-                        {scoreLabel(compatibility)}
+            <div className={styles.verdict}>
+                <div className={styles.scoreBlock}>
+                    <div className={styles.scoreValue}>
+                        {compatibility}
+                        <span className={styles.scorePercent}>%</span>
                     </div>
-                    <p className={styles.scoreNote}>
-                        A taste-overlap score, not a relationship score.
-                    </p>
+                    <div className={styles.scoreText}>
+                        <div className={styles.scoreLabel}>
+                            {scoreLabel(compatibility)}
+                        </div>
+                        <p className={styles.scoreNote}>
+                            A taste-overlap score, not a relationship score.
+                        </p>
+                    </div>
                 </div>
-            </div>
 
-            <div className={styles.breakdown}>
-                <BreakdownBar
-                    label="Artists"
-                    value={breakdown.artists}
-                    color={colors.coral}
-                />
-                <BreakdownBar
-                    label="Tracks"
-                    value={breakdown.tracks}
-                    color={colors.sky}
-                />
-                <BreakdownBar
-                    label="Genres"
-                    value={breakdown.genres}
-                    color={colors.mint}
-                />
+                <div className={styles.breakdown}>
+                    <BreakdownBar
+                        label="Artists"
+                        value={breakdown.artists}
+                        color={colors.coral}
+                    />
+                    <BreakdownBar
+                        label="Tracks"
+                        value={breakdown.tracks}
+                        color={colors.sky}
+                    />
+                    <BreakdownBar
+                        label="Genres"
+                        value={breakdown.genres}
+                        color={colors.mint}
+                    />
+                </div>
             </div>
 
             <p className={styles.meta}>
@@ -212,13 +233,51 @@ function ComparisonBody({
                 {friendName} {formatDate(data.friend.updatedAt)}.
             </p>
 
-            <section className={styles.section}>
-                <h4 className={styles.sectionTitle}>
-                    Shared artists
-                    <span className={styles.sectionCount}>
-                        {sharedArtists.length}
-                    </span>
-                </h4>
+            <div
+                className={styles.tabs}
+                role="tablist"
+                aria-label="Shared listening"
+            >
+                {tabs.map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    return (
+                        <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            id={`comparison-tab-${tab.id}`}
+                            aria-selected={isActive}
+                            aria-controls={`comparison-panel-${tab.id}`}
+                            tabIndex={isActive ? 0 : -1}
+                            className={`${styles.tab} ${isActive ? styles.tabActive : ''}`}
+                            onClick={() => setActiveTab(tab.id)}
+                            onKeyDown={(event) => {
+                                if (event.key === 'ArrowRight') {
+                                    event.preventDefault();
+                                    moveTab(1);
+                                } else if (event.key === 'ArrowLeft') {
+                                    event.preventDefault();
+                                    moveTab(-1);
+                                }
+                            }}
+                        >
+                            {tab.label}
+                            <span className={styles.tabCount}>
+                                {tab.count}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+
+            <div
+                className={styles.panel}
+                id="comparison-panel-artists"
+                role="tabpanel"
+                aria-labelledby="comparison-tab-artists"
+                tabIndex={0}
+                hidden={activeTab !== 'artists'}
+            >
                 {sharedArtists.length === 0 ? (
                     <p className={styles.muted}>
                         No artists in common in your top 50s.
@@ -252,21 +311,22 @@ function ComparisonBody({
                         ))}
                     </div>
                 )}
-            </section>
+            </div>
 
-            <section className={styles.section}>
-                <h4 className={styles.sectionTitle}>
-                    Shared tracks
-                    <span className={styles.sectionCount}>
-                        {sharedTracks.length}
-                    </span>
-                </h4>
+            <div
+                className={styles.panel}
+                id="comparison-panel-tracks"
+                role="tabpanel"
+                aria-labelledby="comparison-tab-tracks"
+                tabIndex={0}
+                hidden={activeTab !== 'tracks'}
+            >
                 {sharedTracks.length === 0 ? (
                     <p className={styles.muted}>
                         No tracks in common in your top 50s.
                     </p>
                 ) : (
-                    <div className={`${styles.trackList} ${styles.scrollArea}`}>
+                    <div className={styles.trackList}>
                         {sharedTracks.map((track) => (
                             <div
                                 key={track.spotifyId}
@@ -298,15 +358,16 @@ function ComparisonBody({
                         ))}
                     </div>
                 )}
-            </section>
+            </div>
 
-            <section className={styles.section}>
-                <h4 className={styles.sectionTitle}>
-                    Shared genres
-                    <span className={styles.sectionCount}>
-                        {sharedGenres.length}
-                    </span>
-                </h4>
+            <div
+                className={styles.panel}
+                id="comparison-panel-genres"
+                role="tabpanel"
+                aria-labelledby="comparison-tab-genres"
+                tabIndex={0}
+                hidden={activeTab !== 'genres'}
+            >
                 {sharedGenres.length === 0 ? (
                     <p className={styles.muted}>
                         No broad genres in common yet.
@@ -327,7 +388,7 @@ function ComparisonBody({
                         ))}
                     </div>
                 )}
-            </section>
+            </div>
         </>
     );
 }
