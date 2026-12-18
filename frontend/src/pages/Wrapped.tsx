@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TouchEvent as ReactTouchEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
     ArrowLeft,
     ArrowRight,
@@ -267,6 +268,9 @@ export default function Wrapped() {
             <div className={styles.page} style={wrappedThemeVars(themeId)}>
                 <main className={styles.landing}>
                     <section className={styles.landingCard}>
+                        <Link to="/dashboard" className={styles.backLink}>
+                            <ArrowLeft size={15} aria-hidden="true" /> Back to dashboard
+                        </Link>
                         <span className={styles.kicker}>
                             <Sparkles size={15} aria-hidden="true" /> SpotiStats
                             Wrapped
@@ -274,10 +278,6 @@ export default function Wrapped() {
                         <h1 className={styles.landingTitle}>
                             Your listening, in scenes.
                         </h1>
-                        <p className={styles.landingSubtitle}>
-                            Pick a window and a look. We will turn your stats
-                            into a short, swipeable story.
-                        </p>
 
                         <div className={styles.field}>
                             <span className={styles.fieldLabel}>Time window</span>
@@ -377,13 +377,18 @@ export default function Wrapped() {
                 aria-label="Your Wrapped slideshow"
             >
                 <div className={styles.stageTop}>
-                    <button
-                        type="button"
-                        className={styles.ghostButton}
-                        onClick={() => setPayload(null)}
-                    >
-                        <X size={15} aria-hidden="true" /> Exit
-                    </button>
+                    <div className={styles.stageNav}>
+                        <Link to="/dashboard" className={styles.ghostButton}>
+                            <ArrowLeft size={14} aria-hidden="true" /> Dashboard
+                        </Link>
+                        <button
+                            type="button"
+                            className={styles.ghostButton}
+                            onClick={() => setPayload(null)}
+                        >
+                            <X size={15} aria-hidden="true" /> Exit
+                        </button>
+                    </div>
 
                     <div className={styles.stageStatus}>
                         <span className={styles.stageMeta}>

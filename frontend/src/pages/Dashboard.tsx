@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
-import { Mic2, Music, Disc3, Radio, Pause, Sparkles } from 'lucide-react';
+import { Mic2, Music, Disc3, Radio, Pause, ArrowRight } from 'lucide-react';
 import { colors } from '../theme';
 import styles from '../styles/Dashboard.module.css';
 import shared from '../styles/StatsShared.module.css';
@@ -49,18 +50,6 @@ interface CurrentlyPlayingResponse {
 
 interface CurrentlyPlaying extends CurrentlyPlayingResponse {
   fetchedAt: number;
-}
-
-interface ListeningRead {
-  insight: {
-    headline: string;
-    body: string;
-    source: 'ai' | 'template';
-  } | null;
-  archetype: string | null;
-  updatedAt: string | null;
-  timeRange: string | null;
-  rangeLabel: string | null;
 }
 
 function formatTime(ms: number): string {
@@ -114,7 +103,6 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [currentlyPlaying, setCurrentlyPlaying] = useState<CurrentlyPlaying | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [reading, setReading] = useState<ListeningRead | null>(null);
 
   useEffect(() => {
     fetch('http://127.0.0.1:5000/api/dashboard', { credentials: 'include' })
@@ -134,17 +122,6 @@ export default function Dashboard() {
         setError(err.message);
         setLoading(false);
       });
-  }, []);
-
-  useEffect(() => {
-    fetch('http://127.0.0.1:5000/api/wrapped/insight?timeRange=short_term', {
-      credentials: 'include',
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((payload: ListeningRead | null) => {
-        if (payload?.insight) setReading(payload);
-      })
-      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -261,12 +238,15 @@ export default function Dashboard() {
               aria-busy="true"
               aria-label="Loading your top lists"
             >
-              <div className={`${styles.card} ${styles.skeletonNow}`}>
-                <div className={`${shared.skeletonShimmer} ${styles.skeletonLabel}`} />
-                <div className={`${shared.skeletonShimmer} ${styles.skeletonArt}`} />
-                <div className={`${shared.skeletonShimmer} ${styles.skeletonName}`} />
-                <div className={`${shared.skeletonShimmer} ${styles.skeletonSub}`} />
-                <div className={`${shared.skeletonShimmer} ${styles.skeletonBar}`} />
+              <div className={styles.skeletonLeft}>
+                <div className={`${styles.card} ${styles.skeletonNow}`}>
+                  <div className={`${shared.skeletonShimmer} ${styles.skeletonLabel}`} />
+                  <div className={`${shared.skeletonShimmer} ${styles.skeletonArt}`} />
+                  <div className={`${shared.skeletonShimmer} ${styles.skeletonName}`} />
+                  <div className={`${shared.skeletonShimmer} ${styles.skeletonSub}`} />
+                  <div className={`${shared.skeletonShimmer} ${styles.skeletonBar}`} />
+                </div>
+                <div className={`${styles.card} ${styles.skeletonWrapped}`} />
               </div>
               {[0, 1].map((column) => (
                 <div
@@ -304,98 +284,113 @@ export default function Dashboard() {
           )}
 
           {!loading && !error && (
-            <>
             <div className={styles.bento}>
-              <section
-                className={`${styles.card} ${styles.nowTile}`}
-                aria-labelledby="now-playing-heading"
-              >
-                <h2 id="now-playing-heading" className={styles.srOnly}>
-                  Now playing
-                </h2>
+              <div className={styles.leftColumn}>
+                <section
+                  className={`${styles.card} ${styles.nowTile}`}
+                  aria-labelledby="now-playing-heading"
+                >
+                  <h2 id="now-playing-heading" className={styles.srOnly}>
+                    Now playing
+                  </h2>
 
-                <div className={styles.nowTop}>
-                  <div className={styles.status}>
-                    {isPlaying ? (
-                      <span className={styles.liveDot} aria-hidden="true" />
-                    ) : hasTrack ? (
-                      <Pause
-                        size={13}
-                        color={colors.inkSoft}
-                        strokeWidth={3}
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Radio
-                        size={13}
-                        color={colors.inkSoft}
-                        strokeWidth={3}
-                        aria-hidden="true"
-                      />
+                  <div className={styles.nowTop}>
+                    <div className={styles.status}>
+                      {isPlaying ? (
+                        <span className={styles.liveDot} aria-hidden="true" />
+                      ) : hasTrack ? (
+                        <Pause
+                          size={13}
+                          color={colors.inkSoft}
+                          strokeWidth={3}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Radio
+                          size={13}
+                          color={colors.inkSoft}
+                          strokeWidth={3}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className={styles.statusLabel}>{statusLabel}</span>
+                    </div>
+                    {updatedLabel && (
+                      <span className={styles.meta}>Updated {updatedLabel}</span>
                     )}
-                    <span className={styles.statusLabel}>{statusLabel}</span>
                   </div>
-                  {updatedLabel && (
-                    <span className={styles.meta}>Updated {updatedLabel}</span>
-                  )}
-                </div>
 
-                <div className={styles.nowMain}>
-                  {track?.imageUrl ? (
-                    <img src={track.imageUrl} alt="" className={styles.nowArt} />
-                  ) : track ? (
-                    <div
-                      className={`${styles.nowArt} ${styles.nowArtInitial} ${styles.artA}`}
-                      aria-hidden="true"
-                    >
-                      {track.name.charAt(0)}
-                    </div>
-                  ) : (
-                    <div
-                      className={`${styles.nowArt} ${styles.nowArtInitial}`}
-                      aria-hidden="true"
-                    >
-                      <Disc3 size={32} color={colors.inkSoft} />
-                    </div>
-                  )}
-
-                  <div className={styles.nowText}>
-                    <div className={styles.nowTitle}>
-                      {track ? track.name : 'Nothing playing right now'}
-                    </div>
-                    <div className={styles.nowMeta}>
-                      {track
-                        ? [track.artist, track.album].filter(Boolean).join(' · ')
-                        : 'Play a track on Spotify to see live playback'}
-                    </div>
-                  </div>
-                </div>
-
-                {track && durationMs > 0 && (
-                  <div className={styles.nowProgress}>
-                    <span className={styles.progressTime}>{formatTime(progressMs)}</span>
-                    <div
-                      className={styles.progressTrack}
-                      role="progressbar"
-                      aria-label="Track progress"
-                      aria-valuemin={0}
-                      aria-valuemax={durationMs}
-                      aria-valuenow={Math.round(progressMs)}
-                      aria-valuetext={`${formatTime(progressMs)} of ${formatTime(durationMs)}`}
-                    >
+                  <div className={styles.nowMain}>
+                    {track?.imageUrl ? (
+                      <img src={track.imageUrl} alt="" className={styles.nowArt} />
+                    ) : track ? (
                       <div
-                        className={styles.progressFill}
-                        style={{ width: `${progressPercent}%` }}
-                      />
-                    </div>
-                    <span className={styles.progressTime}>{formatTime(durationMs)}</span>
-                  </div>
-                )}
+                        className={`${styles.nowArt} ${styles.nowArtInitial} ${styles.artA}`}
+                        aria-hidden="true"
+                      >
+                        {track.name.charAt(0)}
+                      </div>
+                    ) : (
+                      <div
+                        className={`${styles.nowArt} ${styles.nowArtInitial}`}
+                        aria-hidden="true"
+                      >
+                        <Disc3 size={32} color={colors.inkSoft} />
+                      </div>
+                    )}
 
-                <p className={styles.srOnly} aria-live="polite">
-                  {announcement}
-                </p>
-              </section>
+                    <div className={styles.nowText}>
+                      <div className={styles.nowTitle}>
+                        {track ? track.name : 'Nothing playing right now'}
+                      </div>
+                      <div className={styles.nowMeta}>
+                        {track
+                          ? [track.artist, track.album].filter(Boolean).join(' · ')
+                          : 'Play a track on Spotify to see live playback'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {track && durationMs > 0 && (
+                    <div className={styles.nowProgress}>
+                      <span className={styles.progressTime}>{formatTime(progressMs)}</span>
+                      <div
+                        className={styles.progressTrack}
+                        role="progressbar"
+                        aria-label="Track progress"
+                        aria-valuemin={0}
+                        aria-valuemax={durationMs}
+                        aria-valuenow={Math.round(progressMs)}
+                        aria-valuetext={`${formatTime(progressMs)} of ${formatTime(durationMs)}`}
+                      >
+                        <div
+                          className={styles.progressFill}
+                          style={{ width: `${progressPercent}%` }}
+                        />
+                      </div>
+                      <span className={styles.progressTime}>{formatTime(durationMs)}</span>
+                    </div>
+                  )}
+
+                  <p className={styles.srOnly} aria-live="polite">
+                    {announcement}
+                  </p>
+                </section>
+
+                <Link
+                  to="/wrapped"
+                  className={`${styles.card} ${styles.wrappedTile}`}
+                  aria-label="Open your Wrapped"
+                >
+                  <h2 className={styles.wrappedTitle}>
+                    Your listening, in scenes.
+                  </h2>
+                  <span className={styles.wrappedCta}>
+                    Open your Wrapped
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </span>
+                </Link>
+              </div>
 
               <section
                 className={`${styles.card} ${styles.listTile}`}
@@ -517,38 +512,6 @@ export default function Dashboard() {
                 )}
               </section>
             </div>
-
-            {reading?.insight && (
-              <section
-                className={styles.readTile}
-                aria-labelledby="listening-read-heading"
-              >
-                <div className={styles.readHead}>
-                  <span className={styles.chip} aria-hidden="true">
-                    <Sparkles size={14} />
-                  </span>
-                  <h2
-                    id="listening-read-heading"
-                    className={styles.listTitle}
-                  >
-                    Your listening read
-                  </h2>
-                  {reading.archetype && (
-                    <span className={styles.readBadge}>
-                      {reading.archetype}
-                    </span>
-                  )}
-                </div>
-                <p className={styles.readHeadline}>
-                  {reading.insight.headline}
-                </p>
-                {reading.rangeLabel && (
-                  <span className={styles.readRange}>{reading.rangeLabel}</span>
-                )}
-                <p className={styles.readBody}>{reading.insight.body}</p>
-              </section>
-            )}
-            </>
           )}
       </main>
     </div>

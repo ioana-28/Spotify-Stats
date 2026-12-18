@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+import { Link } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
-import { Music, Disc, Tv, Mic, Clock } from "lucide-react";
+import { Music, Disc, Tv, Mic, Clock, Sparkles, ArrowRight } from "lucide-react";
 import { colors } from "../theme";
 import styles from "../styles/Statistics.module.css";
 
@@ -57,6 +58,18 @@ interface WeeklyEraPoint {
 interface WeeklyEraResponse {
     windowWeeks: number;
     weeks: WeeklyEraPoint[];
+}
+
+interface ListeningRead {
+    insight: {
+        headline: string;
+        body: string;
+        source: "ai" | "template";
+    } | null;
+    archetype: string | null;
+    updatedAt: string | null;
+    timeRange: string | null;
+    rangeLabel: string | null;
 }
 
 const RECENT_HISTORY_LIMIT = 10;
@@ -200,6 +213,10 @@ export default function Statistics() {
         "weekly",
     );
 
+    const [reading, setReading] = useState<ListeningRead | null>(null);
+    const [readingLoading, setReadingLoading] = useState(true);
+    const [readingError, setReadingError] = useState<string | null>(null);
+
     useEffect(() => {
         if (libraryData) return;
         setLoading(true);
@@ -222,6 +239,30 @@ export default function Statistics() {
                 setLoading(false);
             });
     }, [libraryData]);
+
+    useEffect(() => {
+        fetch(
+            "http://127.0.0.1:5000/api/wrapped/insight?timeRange=short_term",
+            { credentials: "include" },
+        )
+            .then((res) => {
+                if (res.status === 401) {
+                    window.location.href = "/login";
+                    return null;
+                }
+                if (!res.ok)
+                    throw new Error("Failed to fetch your listening read");
+                return res.json();
+            })
+            .then((payload: ListeningRead | null) => {
+                if (payload) setReading(payload);
+                setReadingLoading(false);
+            })
+            .catch((err) => {
+                setReadingError(err.message);
+                setReadingLoading(false);
+            });
+    }, []);
 
     useEffect(() => {
         if (capsuleData) return;
@@ -351,45 +392,124 @@ export default function Statistics() {
         <div className={styles.page}>
             <Sidebar />
             <main className={styles.main}>
-                {/* Library Size */}
-                <section className={styles.section}>
-                    <h2 className={styles.sectionTitle}>Your Library Overview</h2>
-                    <p className={styles.sectionSubtitle}>
-                        Total media currently saved to your Spotify account.
-                    </p>
+                {/* Library Size + Listening Read */}
+                <div className={styles.topRow}>
+                    <section
+                        className={`${styles.section} ${styles.librarySection}`}
+                    >
+                        <h2 className={styles.sectionTitle}>
+                            Your Library Overview
+                        </h2>
+                        <p className={styles.sectionSubtitle}>
+                            Total media currently saved to your Spotify account.
+                        </p>
 
-                    {loading && (
-                        <p className={styles.statusText}>Reading your library...</p>
-                    )}
-                    {error && <p className={styles.errorText}>{error}</p>}
+                        {loading && (
+                            <p className={styles.statusText}>
+                                Reading your library...
+                            </p>
+                        )}
+                        {error && <p className={styles.errorText}>{error}</p>}
 
-                    {!loading && !error && (
-                        <div className={styles.cardsGrid}>
-                            {cards.map(
-                                ({ title, count, icon: Icon, color }) => (
-                                    <div key={title} className={styles.card}>
-                                        <div
-                                            className={styles.cardIcon}
-                                            style={{ backgroundColor: color }}
-                                        >
-                                            <Icon
-                                                size={22}
-                                                color={colors.ink}
-                                                strokeWidth={2.5}
-                                            />
+                        {!loading && !error && (
+                            <div className={styles.cardsGrid}>
+                                {cards.map(
+                                    ({ title, count, icon: Icon, color }) => (
+                                        <div key={title} className={styles.card}>
+                                            <div
+                                                className={styles.cardIcon}
+                                                style={{ backgroundColor: color }}
+                                            >
+                                                <Icon
+                                                    size={22}
+                                                    color={colors.ink}
+                                                    strokeWidth={2.5}
+                                                />
+                                            </div>
+                                            <div className={styles.cardCount}>
+                                                {count.toLocaleString()}
+                                            </div>
+                                            <div className={styles.cardLabel}>
+                                                {title}
+                                            </div>
                                         </div>
-                                        <div className={styles.cardCount}>
-                                            {count.toLocaleString()}
-                                        </div>
-                                        <div className={styles.cardLabel}>
-                                            {title}
-                                        </div>
-                                    </div>
-                                ),
+                                    ),
+                                )}
+                            </div>
+                        )}
+                    </section>
+
+                    <section
+                        className={`${styles.section} ${styles.readSection}`}
+                        aria-labelledby="listening-read-heading"
+                    >
+                        <div className={styles.readHead}>
+                            <span className={styles.readChip} aria-hidden="true">
+                                <Sparkles size={14} />
+                            </span>
+                            <h2
+                                id="listening-read-heading"
+                                className={styles.readTitle}
+                            >
+                                Your listening read
+                            </h2>
+                            {reading?.archetype && (
+                                <span className={styles.readBadge}>
+                                    {reading.archetype}
+                                </span>
                             )}
                         </div>
-                    )}
-                </section>
+
+                        {readingLoading && (
+                            <p className={styles.statusText}>
+                                Reading your listening...
+                            </p>
+                        )}
+                        {readingError && (
+                            <p className={styles.errorText}>{readingError}</p>
+                        )}
+
+                        {!readingLoading &&
+                            !readingError &&
+                            reading?.insight && (
+                                <>
+                                    <p className={styles.readHeadline}>
+                                        {reading.insight.headline}
+                                    </p>
+                                    {reading.rangeLabel && (
+                                        <span className={styles.readRange}>
+                                            {reading.rangeLabel}
+                                        </span>
+                                    )}
+                                    <p className={styles.readBody}>
+                                        {reading.insight.body}
+                                    </p>
+                                </>
+                            )}
+
+                        {!readingLoading &&
+                            !readingError &&
+                            !reading?.insight && (
+                                <div className={styles.readEmpty}>
+                                    <p className={styles.readEmptyText}>
+                                        Your Wrapped hasn't been built yet.
+                                        Build it to see your listening read
+                                        here.
+                                    </p>
+                                    <Link
+                                        to="/wrapped"
+                                        className={styles.readEmptyCta}
+                                    >
+                                        Build your Wrapped
+                                        <ArrowRight
+                                            size={15}
+                                            aria-hidden="true"
+                                        />
+                                    </Link>
+                                </div>
+                            )}
+                    </section>
+                </div>
 
                 {/* Time Capsule */}
                 <section className={styles.section}>
